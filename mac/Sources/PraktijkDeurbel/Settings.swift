@@ -137,8 +137,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     func show(config: AppConfig) {
         if let window = window {
-            NSApp.activate(ignoringOtherApps: true)
-            window.makeKeyAndOrderFront(nil)
+            bringToFront(window)
             return
         }
         let model = SettingsModel(config)
@@ -157,8 +156,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         w.delegate = self
         w.center()
         window = w
+        bringToFront(w)
+    }
+
+    /// Een menubalk-app wordt niet altijd vooraan gezet (zeker bij de eerste
+    /// start of vanuit Terminal): het venster zou dan achter de rest verdwijnen.
+    private func bringToFront(_ w: NSWindow) {
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
+        w.orderFrontRegardless()
     }
 
     private func save() {
