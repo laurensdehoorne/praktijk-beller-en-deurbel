@@ -202,6 +202,8 @@ Omgevingsvariabelen (handig bij testen) winnen van de instellingen:
   duurt het langer, dan komt eerst het nummer en vervangt de naam die later.
   Kies in **Systeeminstellingen › Berichtgeving › Praktijk Beller en Deurbel**
   de stijl **Waarschuwingen** om de melding te laten staan tot je ze wegklikt.
+  Het Berichtencentrum houdt enkel de laatste 5 beller-meldingen van vandaag
+  bij; **Beller-meldingen wissen** in het menu wist ze allemaal.
   Meldingen werken enkel als de app in `/Applications` staat; geeft macOS geen
   toestemming, dan verschijnt de popup.
 

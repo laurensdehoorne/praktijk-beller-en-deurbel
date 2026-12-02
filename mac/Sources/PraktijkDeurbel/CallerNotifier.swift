@@ -18,7 +18,9 @@ final class CallerNotifier: NSObject {
     private var asked = false
     /// Melding als dat ingesteld is én macOS het toelaat; anders de popup.
     private var useNotification: Bool { config().callerAsNotification && authorized }
-    private var current: (id: Int, caller: String, name: String)?
+    private var current: (id: Int, caller: String, name: String, key: String)?
+    /// Zoveel beller-meldingen blijven in het Berichtencentrum (enkel van vandaag).
+    private let keep = 5
     /// Wacht kort op de opzoeking, zodat de eerste melding meteen de naam heeft.
     private var pending: Task<Void, Never>?
     private let lookupWait: UInt64 = 2_500_000_000
@@ -32,6 +34,7 @@ final class CallerNotifier: NSObject {
         center.requestAuthorization(options: [.alert, .sound]) { granted, error in
             Task { @MainActor in
                 self.authorized = granted
+                if granted { self.cleanUp() }   // meldingen van vorige dagen weg
                 Log.info("[Melding] toestemming: \(granted ? "ja" : "nee")\(error.map { " (\($0.localizedDescription))" } ?? "")")
             }
         }
@@ -42,18 +45,20 @@ final class CallerNotifier: NSObject {
             fallback?.showRing(id: id, caller: caller, name: name, lookup: lookup)
             return
         }
-        current = (id, caller, name)
+        // Eigen sleutel per gesprek: de ids van de server beginnen na een herstart opnieuw.
+        let key = "gesprek-\(UUID().uuidString)"
+        current = (id, caller, name, key)
         Sound.playDoorbell(name: config().callerSound, times: 1)
         pending?.cancel()
         guard lookup else {
-            post(CallerCard.make(caller: caller, name: name, lookingUp: false, matches: nil, error: nil), id: id)
+            post(CallerCard.make(caller: caller, name: name, lookingUp: false, matches: nil, error: nil), key: key)
             return
         }
         // Even wachten op de naam; duurt de opzoeking langer, toon dan het nummer.
         pending = Task { [weak self, lookupWait] in
             try? await Task.sleep(nanoseconds: lookupWait)
             guard let self = self, !Task.isCancelled, self.current?.id == id else { return }
-            self.post(CallerCard.make(caller: caller, name: name, lookingUp: true, matches: nil, error: nil), id: id)
+            self.post(CallerCard.make(caller: caller, name: name, lookingUp: true, matches: nil, error: nil), key: key)
         }
     }
 
@@ -66,7 +71,7 @@ final class CallerNotifier: NSObject {
         pending?.cancel()
         pending = nil
         post(CallerCard.make(caller: call.caller, name: call.name, lookingUp: false,
-                             matches: error == nil ? matches : nil, error: error), id: id)
+                             matches: error == nil ? matches : nil, error: error), key: call.key)
     }
 
     func ended(id: Int) {
@@ -74,18 +79,47 @@ final class CallerNotifier: NSObject {
         // De melding blijft staan: de naam is net tijdens het gesprek handig.
     }
 
-    private func post(_ card: CallerCard, id: Int) {
+    private func post(_ card: CallerCard, key: String) {
         let content = UNMutableNotificationContent()
         content.title = "☎️ " + card.title
         content.subtitle = card.number
         content.body = card.notificationBody
         content.threadIdentifier = "beller"
         content.interruptionLevel = .timeSensitive   // ook zichtbaar bij Focus, als toegestaan
-        let request = UNNotificationRequest(identifier: "gesprek-\(id)", content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: key, content: content, trigger: nil)
         center.add(request) { error in
             if let error = error {
                 Log.info("[Melding] tonen mislukt: \(error.localizedDescription)")
             }
+            Task { @MainActor in self.cleanUp(newest: key) }
+        }
+    }
+
+    /// Ruim het Berichtencentrum op: enkel de laatste `keep` beller-meldingen
+    /// van vandaag blijven staan.
+    /// `newest` telt altijd mee: net na `add` staat die soms nog niet in de
+    /// lijst van afgeleverde meldingen, en dan bleef er één te veel staan.
+    func cleanUp(newest: String? = nil) {
+        let keep = newest == nil ? self.keep : self.keep - 1
+        center.getDeliveredNotifications { delivered in
+            let calls = delivered
+                .filter { $0.request.identifier.hasPrefix("gesprek-") && $0.request.identifier != newest }
+                .sorted { $0.date > $1.date }
+            let today = Calendar.current.startOfDay(for: Date())
+            let old = calls.enumerated()
+                .filter { index, n in index >= keep || n.date < today }
+                .map { $0.element.request.identifier }
+            if !old.isEmpty {
+                UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: old)
+            }
+        }
+    }
+
+    /// Alle beller-meldingen wissen (menu).
+    func clearAll() {
+        center.getDeliveredNotifications { delivered in
+            let ids = delivered.map(\.request.identifier).filter { $0.hasPrefix("gesprek-") }
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
     }
 }

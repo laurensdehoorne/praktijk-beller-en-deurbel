@@ -118,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(liveItem)
         menu.addItem(callerTestItem)
+        menu.addItem(callerClearItem)
         menu.addItem(withTitle: "Instellingen…", action: #selector(openSettings), keyEquivalent: ",")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Stop Praktijk Beller en Deurbel", action: #selector(quit), keyEquivalent: "q")
@@ -126,15 +127,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private lazy var liveItem = NSMenuItem(title: "Camerabeeld tonen", action: #selector(toggleLive), keyEquivalent: "")
+    private lazy var callerClearItem = NSMenuItem(title: "Beller-meldingen wissen", action: #selector(clearCallerNotifications), keyEquivalent: "")
     private lazy var callerTestItem = NSMenuItem(title: "Beller testen", action: #selector(testCaller), keyEquivalent: "")
 
     private func updateMenu() {
         liveItem.isHidden = !config.doorbellEnabled
         callerTestItem.isHidden = !config.callerEnabled
+        callerClearItem.isHidden = !config.callerEnabled || !config.callerAsNotification
         if let status = client.lastStatus {
             let (level, text) = StatusLevel.from(status, features: config.features)
             setStatus(level, text)
         }
+    }
+
+    @objc private func clearCallerNotifications() {
+        callerNotifier.clearAll()
     }
 
     /// Toont een voorbeeld van de beller-popup (zonder server of DentAdmin).
