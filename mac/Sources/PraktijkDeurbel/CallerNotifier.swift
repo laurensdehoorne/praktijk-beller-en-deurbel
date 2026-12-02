@@ -27,11 +27,15 @@ final class CallerNotifier: NSObject {
 
     private var center: UNUserNotificationCenter { .current() }
 
+    // Alle antwoorden van UNUserNotificationCenter komen op een andere thread.
+    // Daarom zijn die closures @Sendable: anders erven ze in Swift 6 de
+    // MainActor en stopt de app met een crash zodra macOS antwoordt
+    // (gebeurde bij de eerste keer "Sta toe").
     func requestAuthorization() {
         guard !asked else { return }
         asked = true
         center.delegate = self
-        center.requestAuthorization(options: [.alert, .sound]) { granted, error in
+        center.requestAuthorization(options: [.alert, .sound]) { @Sendable granted, error in
             Task { @MainActor in
                 self.authorized = granted
                 if granted { self.cleanUp() }   // meldingen van vorige dagen weg
@@ -66,7 +70,7 @@ final class CallerNotifier: NSObject {
     /// Wie meldingen eerst weigerde en ze later in Systeeminstellingen
     /// aanzet, krijgt ze vanaf het volgende gesprek (zonder herstart).
     private func refreshAuthorization() {
-        center.getNotificationSettings { settings in
+        center.getNotificationSettings { @Sendable settings in
             let ok = settings.authorizationStatus == .authorized
             Task { @MainActor in
                 if ok && !self.authorized { Log.info("[Melding] toestemming alsnog gekregen") }
@@ -100,7 +104,7 @@ final class CallerNotifier: NSObject {
         content.threadIdentifier = "beller"
         content.interruptionLevel = .timeSensitive   // ook zichtbaar bij Focus, als toegestaan
         let request = UNNotificationRequest(identifier: key, content: content, trigger: nil)
-        center.add(request) { error in
+        center.add(request) { @Sendable error in
             if let error = error {
                 Log.info("[Melding] tonen mislukt: \(error.localizedDescription)")
             }
@@ -114,7 +118,7 @@ final class CallerNotifier: NSObject {
     /// lijst van afgeleverde meldingen, en dan bleef er één te veel staan.
     func cleanUp(newest: String? = nil) {
         let keep = newest == nil ? self.keep : self.keep - 1
-        center.getDeliveredNotifications { delivered in
+        center.getDeliveredNotifications { @Sendable delivered in
             let calls = delivered
                 .filter { $0.request.identifier.hasPrefix("gesprek-") && $0.request.identifier != newest }
                 .sorted { $0.date > $1.date }
@@ -130,7 +134,7 @@ final class CallerNotifier: NSObject {
 
     /// Alle beller-meldingen wissen (menu).
     func clearAll() {
-        center.getDeliveredNotifications { delivered in
+        center.getDeliveredNotifications { @Sendable delivered in
             let ids = delivered.map(\.request.identifier).filter { $0.hasPrefix("gesprek-") }
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
