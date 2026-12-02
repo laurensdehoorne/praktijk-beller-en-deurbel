@@ -100,6 +100,16 @@ import Testing
         #expect(c.title == "2 patiënten")
         #expect(c.patients[1].appointmentText == "Geen toekomstige afspraak")
     }
+
+    @Test func notificationBody() {
+        let one = CallerCard.make(caller: "0478", name: "", lookingUp: false, matches: [jan], error: nil)
+        #expect(one.notificationBody == "Volgende afspraak: wo 09/12 09:30 — Controle")
+        let anna = PatientMatch(naam: "Peeters", voornaam: "Anna", nextAppointment: "")
+        let two = CallerCard.make(caller: "0478", name: "", lookingUp: false, matches: [jan, anna], error: nil)
+        #expect(two.notificationBody == "Jan Peeters — wo 09/12 09:30 — Controle\nAnna Peeters")
+        let none = CallerCard.make(caller: "0478", name: "", lookingUp: false, matches: [], error: nil)
+        #expect(none.notificationBody == "Geen patiënt gevonden")
+    }
 }
 
 @Suite struct OpenResultTests {

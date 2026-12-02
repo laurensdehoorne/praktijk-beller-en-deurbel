@@ -14,6 +14,7 @@ final class SettingsModel: ObservableObject {
     @Published var callerEnabled: Bool
     @Published var callerTimeout: Int
     @Published var callerSound: String
+    @Published var callerAsNotification: Bool
     @Published var openAtLogin: Bool
     @Published var error: String?
 
@@ -26,6 +27,7 @@ final class SettingsModel: ObservableObject {
         doorbellEnabled = c.doorbellEnabled
         callerEnabled = c.callerEnabled
         callerTimeout = c.callerTimeout
+        callerAsNotification = c.callerAsNotification
         callerSound = Sound.systemSounds.contains(c.callerSound) ? c.callerSound : AppConfig.defaultCallerSound
         openAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -42,6 +44,7 @@ final class SettingsModel: ObservableObject {
         c.callerEnabled = callerEnabled
         c.callerTimeout = min(300, max(5, callerTimeout))
         c.callerSound = callerSound
+        c.callerAsNotification = callerAsNotification
         return c
     }
 }
@@ -82,8 +85,11 @@ struct SettingsView: View {
                 Section {
                     Toggle("Beller op deze Mac", isOn: $model.callerEnabled)
                     if model.callerEnabled {
-                        Stepper(value: $model.callerTimeout, in: 5...300, step: 5) {
-                            Text("Sluit automatisch na \(model.callerTimeout) sec")
+                        Toggle("Als macOS-melding", isOn: $model.callerAsNotification)
+                        if !model.callerAsNotification {
+                            Stepper(value: $model.callerTimeout, in: 5...300, step: 5) {
+                                Text("Popup sluit na \(model.callerTimeout) sec")
+                            }
                         }
                         HStack {
                             Picker("Geluid", selection: $model.callerSound) {
@@ -95,7 +101,9 @@ struct SettingsView: View {
                 } header: {
                     Text("Beller")
                 } footer: {
-                    Text("Toont wie er naar de praktijk belt, met de patiënt uit DentAdmin.")
+                    Text(model.callerAsNotification
+                         ? "Toont wie er belt als melding (met de patiënt uit DentAdmin). Hoe lang ze blijft staan kies je in Systeeminstellingen › Berichtgeving: \"Waarschuwingen\" blijft staan tot je ze wegklikt."
+                         : "Toont wie er belt in een popup, met de patiënt uit DentAdmin.")
                 }
                 Section {
                     Toggle("Open bij inloggen", isOn: $model.openAtLogin)

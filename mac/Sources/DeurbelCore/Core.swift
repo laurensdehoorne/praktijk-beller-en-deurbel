@@ -184,6 +184,20 @@ public struct CallerCard: Equatable {
         self.patients = patients
     }
 
+    /// Tekst onder titel en nummer in een macOS-melding.
+    public var notificationBody: String {
+        var lines: [String] = []
+        if !status.isEmpty { lines.append(status) }
+        if patients.count == 1 {
+            lines.append(patients[0].appointmentText)
+        } else if patients.count > 1 {
+            lines += patients.map { p in
+                p.nextAppointment.isEmpty ? p.fullName : "\(p.fullName) — \(p.nextAppointment)"
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
     /// Wat de popup toont voor een telefoongesprek.
     ///  - `lookingUp`: de server zoekt nog in DentAdmin
     ///  - `matches == nil`: geen opzoeking (DentAdmin niet ingesteld of intern nummer)

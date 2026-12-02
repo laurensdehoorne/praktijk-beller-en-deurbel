@@ -174,7 +174,7 @@ Bij de eerste start opent het instellingen-venster:
 
 - **Server**: adres (`http://<server>:8099`) en API-token.
 - **Deurbel op deze Mac**: aan/uit, camera-URL, sluittijd, geluid.
-- **Beller op deze Mac**: aan/uit, sluittijd, geluid.
+- **Beller op deze Mac**: aan/uit, als macOS-melding of als popup (met sluittijd), geluid.
 - **Open bij inloggen**.
 
 Het token staat in de macOS-Keychain; de rest in de app-voorkeuren.
@@ -186,19 +186,24 @@ Omgevingsvariabelen (handig bij testen) winnen van de instellingen:
 
 ### Gebruik
 
-- **Stip in de menubalk**: 🟢 alles in orde · 🟠 server bereikbaar maar een
+- **Belletje in de menubalk**: 🟢 alles in orde · 🟠 server bereikbaar maar een
   toestel dat deze Mac gebruikt is niet geregistreerd · 🔴 server onbereikbaar
   of token geweigerd · ⚪ verbinden.
-- **Linksklik** op de stip: live camerabeeld aan/uit (zonder deurbel: menu).
+- **Linksklik** op het belletje: live camerabeeld aan/uit (zonder deurbel: menu).
   **Rechtsklik**: menu met status, **Beller-popup testen**, instellingen en
   afsluiten.
 - Popups verschijnen **zonder de toetsenbordfocus te stelen** (typen in
   DentAdmin gaat gewoon door), ook boven schermvullende apps.
 - **Deurbel**: mislukt "Open deur", dan blijft de popup staan met de reden en
   kun je opnieuw proberen — ze sluit nooit stil.
-- **Beller**: toont eerst het nummer, dan de patiënt (of "Onbekende beller").
-  Ze blijft staan tot de tijd om is, ook als iemand opneemt — de naam is net
-  tijdens het gesprek handig. Naam en nummer zijn selecteerbaar om te kopiëren.
+- **Beller**: standaard een **macOS-melding** met de patiënt (of "Onbekende
+  beller") en de volgende afspraak; ze blijft in het Berichtencentrum staan.
+  De app wacht tot 2,5 s op DentAdmin, zodat de melding meteen de naam heeft;
+  duurt het langer, dan komt eerst het nummer en vervangt de naam die later.
+  Kies in **Systeeminstellingen › Berichtgeving › Praktijk Beller en Deurbel**
+  de stijl **Waarschuwingen** om de melding te laten staan tot je ze wegklikt.
+  Meldingen werken enkel als de app in `/Applications` staat; geeft macOS geen
+  toestemming, dan verschijnt de popup.
 
 ### Logbestand
 
@@ -224,10 +229,10 @@ server-image met dezelfde versie op GHCR.
 
 ## Problemen oplossen
 
-- **Stip oranje** — een toestel is niet geregistreerd op de 3CX; het menu zegt
+- **Belletje oranje** — een toestel is niet geregistreerd op de 3CX; het menu zegt
   welk. Controleer `SIP_*` of `SIP2_*` in `.env` en `docker compose logs`;
   zet eventueel `PJSIP_LOG_LEVEL=4` voor de volledige SIP-berichten.
-- **Stip rood, "token geweigerd"** — het token in de app verschilt van
+- **Belletje rood, "token geweigerd"** — het token in de app verschilt van
   `API_TOKEN` in `.env`.
 - **Deurbel-popup verschijnt niet** — staat "Deurbel op deze Mac" aan? Komt de
   oproep binnen (`SIP: deurbel! oproep …` in de serverlog)? Belt de deurbel

@@ -17,6 +17,7 @@ struct AppConfig: Equatable {
     var callerEnabled = true
     var callerTimeout = 20
     var callerSound = AppConfig.defaultCallerSound
+    var callerAsNotification = true   // macOS-melding i.p.v. eigen popup
 
     var features: Features { Features(doorbell: doorbellEnabled, caller: callerEnabled) }
 
@@ -45,6 +46,9 @@ final class ConfigStore {
         if let t = defaults.object(forKey: "caller_timeout") as? Int { c.callerTimeout = t }
         c.callerTimeout = min(300, max(5, c.callerTimeout))
         c.callerSound = defaults.string(forKey: "caller_sound") ?? AppConfig.defaultCallerSound
+        if defaults.object(forKey: "caller_notification") != nil {
+            c.callerAsNotification = defaults.bool(forKey: "caller_notification")
+        }
         c.apiToken = Keychain.getToken()
 
         let env = ProcessInfo.processInfo.environment
@@ -64,6 +68,7 @@ final class ConfigStore {
         defaults.set(c.callerEnabled, forKey: "feature_caller")
         defaults.set(c.callerTimeout, forKey: "caller_timeout")
         defaults.set(c.callerSound, forKey: "caller_sound")
+        defaults.set(c.callerAsNotification, forKey: "caller_notification")
         if c.apiToken.isEmpty {
             Keychain.deleteToken()
         } else if !Keychain.setToken(c.apiToken) {
