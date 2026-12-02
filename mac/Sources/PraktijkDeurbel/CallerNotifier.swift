@@ -94,7 +94,7 @@ final class CallerNotifier: NSObject {
 
     private func post(_ card: CallerCard, key: String) {
         let content = UNMutableNotificationContent()
-        content.title = "☎️ " + card.title
+        content.title = card.title
         content.subtitle = card.number
         content.body = card.notificationBody
         content.threadIdentifier = "beller"
