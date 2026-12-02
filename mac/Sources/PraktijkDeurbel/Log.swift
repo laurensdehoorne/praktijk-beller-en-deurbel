@@ -9,29 +9,48 @@ enum Log {
         .appendingPathComponent("Praktijk Beller en Deurbel", isDirectory: true)
     static let file = directory.appendingPathComponent("app.log")
 
-    private static let queue = DispatchQueue(label: "deurbel.log")
-    private static var handle: FileHandle?
-    private static let maxSize: UInt64 = 1_000_000
-    private static let formatter: DateFormatter = {
+    private static let writer = LogWriter(directory: directory, file: file)
+
+    /// Mag vanaf elke thread; schrijven gebeurt op één seriële queue.
+    static func info(_ message: String) {
+        print(message)
+        writer.append(message, at: Date())
+    }
+}
+
+/// Alle toestand (bestand, formatter) wordt enkel op `queue` aangeraakt:
+/// daarom is `@unchecked Sendable` hier juist, niet om een waarschuwing te
+/// verstoppen. (Mutex uit Synchronization vereist macOS 15; de app draait
+/// vanaf macOS 13.)
+private final class LogWriter: @unchecked Sendable {
+    private let directory: URL
+    private let file: URL
+    private let queue = DispatchQueue(label: "praktijk.log")
+    private var handle: FileHandle?
+    private let maxSize: UInt64 = 1_000_000
+    private let formatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return f
     }()
 
-    static func info(_ message: String) {
-        let line = "[\(formatter.string(from: Date()))] \(message)\n"
-        print(message)
-        queue.async { write(line) }
+    init(directory: URL, file: URL) {
+        self.directory = directory
+        self.file = file
     }
 
-    private static func write(_ line: String) {
+    func append(_ message: String, at date: Date) {
+        queue.async { self.write("[\(self.formatter.string(from: date))] \(message)\n") }
+    }
+
+    private func write(_ line: String) {
         if handle == nil { open() }
         guard let h = handle else { return }
         if (try? h.seekToEnd()) ?? 0 > maxSize { rotate() }
         try? handle?.write(contentsOf: Data(line.utf8))
     }
 
-    private static func open() {
+    private func open() {
         let fm = FileManager.default
         try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
         if !fm.fileExists(atPath: file.path) {
@@ -42,7 +61,7 @@ enum Log {
         _ = try? handle?.seekToEnd()
     }
 
-    private static func rotate() {
+    private func rotate() {
         try? handle?.close()
         handle = nil
         let old = directory.appendingPathComponent("app.log.old")

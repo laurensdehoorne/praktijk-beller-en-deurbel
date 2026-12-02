@@ -69,23 +69,7 @@ final class ServerClient {
         socket = ws
         ws.resume()
 
-        // Elke 20s een ping; blijft de pong 45s uit, dan is de verbinding
-        // "stil" gestorven (router-reboot, slaapstand) en sluiten we haar.
-        let pong = PongClock()
-        let watchdog = Task { [weak ws] in
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 20_000_000_000)
-                guard let ws = ws, !Task.isCancelled else { return }
-                if Date().timeIntervalSince(pong.last) > 45 {
-                    Log.info("[Server] geen pong meer — verbinding verbreken")
-                    ws.cancel(with: .goingAway, reason: nil)
-                    return
-                }
-                ws.sendPing { error in
-                    if error == nil { Task { @MainActor in pong.last = Date() } }
-                }
-            }
-        }
+        let watchdog = startWatchdog(for: ws)
         defer {
             watchdog.cancel()
             ws.cancel(with: .goingAway, reason: nil)
@@ -113,6 +97,26 @@ final class ServerClient {
                 return "Server onbereikbaar (\(error.localizedDescription))"
             }
             return "Verbinding met de server verbroken"
+        }
+    }
+
+    /// Elke 20s een ping; blijft de pong 45s uit, dan is de verbinding
+    /// "stil" gestorven (router-reboot, slaapstand) en sluiten we haar.
+    private func startWatchdog(for ws: URLSessionWebSocketTask) -> Task<Void, Never> {
+        let pong = PongClock()
+        return Task { [weak ws] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                guard let ws = ws, !Task.isCancelled else { return }
+                if Date().timeIntervalSince(pong.last) > 45 {
+                    Log.info("[Server] geen pong meer — verbinding verbreken")
+                    ws.cancel(with: .goingAway, reason: nil)
+                    return
+                }
+                ws.sendPing { error in
+                    if error == nil { Task { @MainActor in pong.last = Date() } }
+                }
+            }
         }
     }
 

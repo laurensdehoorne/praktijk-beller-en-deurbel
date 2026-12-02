@@ -26,12 +26,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popup.config = { [unowned self] in self.config }
         popup.openDoor = { [unowned self] in await self.client.openDoor() }
 
-        client.onStatus = { [weak self] level, text in self?.setStatus(level, text) }
         callerPopup.config = { [unowned self] in self.config }
         callerNotifier.config = { [unowned self] in self.config }
         callerNotifier.fallback = callerPopup
         if config.callerEnabled && config.callerAsNotification { callerNotifier.requestAuthorization() }
 
+        wireClient()
+        settings.onSaved = { [weak self] newConfig in self?.apply(newConfig) }
+
+        if config.isComplete {
+            setStatus(.connecting, "Verbinden met de server…")
+            client.restart()
+        } else {
+            setStatus(.offline, "Niet ingesteld — open Instellingen…")
+            settings.show(config: config)
+        }
+    }
+
+    // MARK: Koppelingen
+
+    /// Meldingen van de server naar de juiste popup of melding, volgens de
+    /// functies die deze Mac gebruikt.
+    private func wireClient() {
+        client.onStatus = { [weak self] level, text in self?.setStatus(level, text) }
         client.onRing = { [weak self] caller in
             guard let self = self, self.config.doorbellEnabled else { return }
             self.popup.showCall(caller: caller)
@@ -46,29 +63,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.callerNotifier.showLookup(id: id, matches: matches, error: error)
         }
         client.onPhoneEnded = { [weak self] id in self?.callerNotifier.ended(id: id) }
+    }
 
-        settings.onSaved = { [weak self] newConfig in
-            guard let self = self else { return }
-            self.store.save(newConfig)
-            self.config = newConfig
-            Log.info("[Config] instellingen opgeslagen (deurbel \(newConfig.doorbellEnabled ? "aan" : "uit"), beller \(newConfig.callerEnabled ? "aan" : "uit"))")
-            if !newConfig.doorbellEnabled { self.popup.close() }
-            if !newConfig.callerEnabled { self.callerPopup.close() }
-            if newConfig.callerEnabled && newConfig.callerAsNotification {
-                self.callerNotifier.requestAuthorization()
-            }
-            self.updateMenu()
-            self.setStatus(.connecting, "Verbinden met de server…")
-            self.client.restart()   // nieuwe URL/token meteen gebruiken
-        }
-
-        if config.isComplete {
-            setStatus(.connecting, "Verbinden met de server…")
-            client.restart()
-        } else {
-            setStatus(.offline, "Niet ingesteld — open Instellingen…")
-            settings.show(config: config)
-        }
+    /// Nieuwe instellingen opslaan en meteen toepassen.
+    private func apply(_ new: AppConfig) {
+        store.save(new)
+        config = new
+        Log.info("[Config] instellingen opgeslagen (deurbel \(new.doorbellEnabled ? "aan" : "uit"), beller \(new.callerEnabled ? "aan" : "uit"))")
+        if !new.doorbellEnabled { popup.close() }
+        if !new.callerEnabled { callerPopup.close() }
+        if new.callerEnabled && new.callerAsNotification { callerNotifier.requestAuthorization() }
+        updateMenu()
+        setStatus(.connecting, "Verbinden met de server…")
+        client.restart()   // nieuwe URL/token meteen gebruiken
     }
 
     // MARK: Hoofdmenu

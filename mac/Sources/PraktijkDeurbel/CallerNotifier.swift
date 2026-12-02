@@ -41,6 +41,7 @@ final class CallerNotifier: NSObject {
     }
 
     func showRing(id: Int, caller: String, name: String, lookup: Bool) {
+        if config().callerAsNotification && !authorized { refreshAuthorization() }
         guard useNotification else {
             fallback?.showRing(id: id, caller: caller, name: name, lookup: lookup)
             return
@@ -59,6 +60,18 @@ final class CallerNotifier: NSObject {
             try? await Task.sleep(nanoseconds: lookupWait)
             guard let self = self, !Task.isCancelled, self.current?.id == id else { return }
             self.post(CallerCard.make(caller: caller, name: name, lookingUp: true, matches: nil, error: nil), key: key)
+        }
+    }
+
+    /// Wie meldingen eerst weigerde en ze later in Systeeminstellingen
+    /// aanzet, krijgt ze vanaf het volgende gesprek (zonder herstart).
+    private func refreshAuthorization() {
+        center.getNotificationSettings { settings in
+            let ok = settings.authorizationStatus == .authorized
+            Task { @MainActor in
+                if ok && !self.authorized { Log.info("[Melding] toestemming alsnog gekregen") }
+                self.authorized = ok
+            }
         }
     }
 
