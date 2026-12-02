@@ -29,7 +29,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         callerPopup.config = { [unowned self] in self.config }
         callerNotifier.config = { [unowned self] in self.config }
         callerNotifier.fallback = callerPopup
-        if config.callerEnabled && config.callerAsNotification { callerNotifier.requestAuthorization() }
+        // Bij de eerste start pas na het opslaan van de instellingen vragen: de
+        // vraag van macOS duwt het instellingenvenster anders naar achter.
+        if config.isComplete && config.callerEnabled && config.callerAsNotification {
+            callerNotifier.requestAuthorization()
+        }
 
         wireClient()
         settings.onSaved = { [weak self] newConfig in self?.apply(newConfig) }
