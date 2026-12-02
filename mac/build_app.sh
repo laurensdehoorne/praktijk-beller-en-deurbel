@@ -23,6 +23,16 @@ lipo -create -output "$APP/Contents/MacOS/PraktijkDeurbel" \
   .build/x86_64-apple-macosx/release/PraktijkDeurbel
 sed "s/__VERSION__/${VERSION}/g" Info.plist > "$APP/Contents/Info.plist"
 
+# App-icoon: .icns uit Icon/icon_1024.png (opnieuw tekenen: swift Icon/make_icon.swift Icon/icon_1024.png)
+ICONSET="$(mktemp -d)/AppIcon.iconset"
+mkdir -p "$ICONSET"
+for s in 16 32 128 256 512; do
+  sips -z $s $s Icon/icon_1024.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) Icon/icon_1024.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf "$(dirname "$ICONSET")"
+
 # Ad-hoc ondertekenen (geen Apple Developer-account nodig). Nodig op Apple
 # Silicon; Gatekeeper vraagt de eerste keer wel "rechtsklik → Open".
 # Eerst extended attributes wissen: in een iCloud Drive-map zet macOS die op

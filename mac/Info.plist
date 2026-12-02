@@ -10,6 +10,8 @@
     <string>Praktijk Beller en Deurbel</string>
     <key>CFBundleExecutable</key>
     <string>PraktijkDeurbel</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
