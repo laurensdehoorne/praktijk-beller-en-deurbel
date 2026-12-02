@@ -40,8 +40,11 @@ public enum URLTools {
 }
 
 // MARK: - Meldingen van de server
+//
+// Publieke waardetypes zijn expliciet Sendable: over modulegrenzen leidt
+// Swift dat niet af (oudere compilers weigeren ze dan tussen actors).
 
-public struct ServerStatus: Equatable {
+public struct ServerStatus: Equatable, Sendable {
     public var sipRegistered = false
     public var sipStatus = ""
     public var phoneEnabled = false
@@ -61,7 +64,7 @@ public struct ServerStatus: Equatable {
     }
 }
 
-public struct PatientMatch: Equatable {
+public struct PatientMatch: Equatable, Sendable {
     public var naam: String
     public var voornaam: String
     public var nextAppointment: String   // al opgemaakt door de server, of leeg
@@ -83,7 +86,7 @@ public struct PatientMatch: Equatable {
     }
 }
 
-public enum ServerEvent: Equatable {
+public enum ServerEvent: Equatable, Sendable {
     case status(ServerStatus)
     case ring(caller: String)
     case callEnded
@@ -131,7 +134,7 @@ public enum ServerEvent: Equatable {
 }
 
 /// Welke functies deze Mac gebruikt (per Mac in te stellen).
-public struct Features: Equatable {
+public struct Features: Equatable, Sendable {
     public var doorbell: Bool
     public var caller: Bool
 
@@ -141,7 +144,7 @@ public struct Features: Equatable {
     }
 }
 
-public enum StatusLevel: String {
+public enum StatusLevel: String, Sendable {
     case connecting   // grijs
     case ok           // groen: server verbonden en wat deze Mac gebruikt werkt
     case warn         // oranje: server verbonden, maar een toestel niet geregistreerd
@@ -171,7 +174,7 @@ public enum StatusLevel: String {
 
 // MARK: - Bellerkaart
 
-public struct CallerCard: Equatable {
+public struct CallerCard: Equatable, Sendable {
     public var title: String
     public var number: String
     public var status: String          // "Opzoeken…", foutmelding, of leeg
@@ -229,7 +232,7 @@ public struct CallerCard: Equatable {
 
 // MARK: - Antwoord op "Open deur"
 
-public struct OpenResult: Equatable {
+public struct OpenResult: Equatable, Sendable {
     public let ok: Bool
     public let detail: String
 
