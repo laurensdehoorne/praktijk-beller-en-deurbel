@@ -211,7 +211,7 @@ _CALLER_RE = re.compile(r"sips?:([^@>;:]+)@", re.IGNORECASE)
 
 
 def parse_caller(remote_uri: str) -> str:
-    """'"Deur:Deurbel" <sip:04@tand14.my3cx.be>' -> '04'."""
+    """'"Deur:Deurbel" <sip:04@jouwpraktijk.my3cx.be>' -> '04'."""
     m = _CALLER_RE.search(remote_uri or "")
     return m.group(1) if m else ""
 
@@ -743,7 +743,7 @@ def self_test() -> int:
     ep = create_endpoint(pj, 3, 0, "udp")
     print("pjsua2", ep.libVersion().full, "OK")
     ep.libDestroy()
-    print("parse_caller:", parse_caller('"Deur:Deurbel" <sip:04@tand14.my3cx.be>'))
+    print("parse_caller:", parse_caller('"Deur:Deurbel" <sip:04@jouwpraktijk.my3cx.be>'))
     import patient_lookup  # noqa: F401
     import pymssql
     print("pymssql", pymssql.__version__, "OK;", "tijdzone", ZoneInfo("Europe/Brussels"))
