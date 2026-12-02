@@ -148,11 +148,15 @@ macOS 13 of nieuwer, Apple Silicon en Intel.
 1. Download de nieuwste zip bij de
    **[Releases](https://github.com/laurensdehoorne/praktijk-beller-en-deurbel/releases)**.
 2. Pak 'm uit en sleep **Praktijk Beller en Deurbel.app** naar `/Applications`.
-3. **Eerste keer openen** (niet door Apple ondertekend): rechtsklik → **Open**.
-   Lukt dat niet:
-   ```bash
-   xattr -dr com.apple.quarantine "/Applications/Praktijk Beller en Deurbel.app"
-   ```
+3. **Eerste keer openen** (niet door Apple ondertekend). macOS weigert de app
+   eerst ("kan niet worden geopend" of "is beschadigd"). Zo los je dat op:
+   - **Systeeminstellingen › Privacy en beveiliging**, onderaan bij
+     "Praktijk Beller en Deurbel": **Open toch** (vraagt je wachtwoord).
+   - Of in Terminal:
+     ```bash
+     xattr -dr com.apple.quarantine "/Applications/Praktijk Beller en Deurbel.app"
+     ```
+   De app heeft geen Dock-icoon: ze verschijnt als **belletje in de menubalk**.
 
 ### Optie B — zelf bouwen
 
