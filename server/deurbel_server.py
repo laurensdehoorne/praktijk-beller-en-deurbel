@@ -217,12 +217,20 @@ def parse_caller(remote_uri: str) -> str:
 
 
 _DISPLAY_RE = re.compile(r'^\s*"?([^"<]*?)"?\s*<')
+_NUMBER_TYPE_RE = re.compile(r":[A-Za-z][\w ]*$")
 
 
 def parse_display_name(remote_uri: str) -> str:
     """'"Jan Peeters" <sip:0478…@pbx>' -> 'Jan Peeters' (leeg als er geen is)."""
     m = _DISPLAY_RE.match(remote_uri or "")
-    return m.group(1).strip() if m else ""
+    if not m:
+        return ""
+    # De 3CX plakt het soort nummer achter de naam: "Peeters, Jan:Tel", "0478…:Mobile".
+    name = _NUMBER_TYPE_RE.sub("", m.group(1)).strip()
+    # Kent de 3CX de beller niet, dan is de "naam" gewoon het nummer: niets aan.
+    if re.fullmatch(r"[+\d\s./()-]*", name):
+        return ""
+    return name
 
 
 _NL_DAYS = ["ma", "di", "wo", "do", "vr", "za", "zo"]

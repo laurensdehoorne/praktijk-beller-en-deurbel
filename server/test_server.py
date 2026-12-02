@@ -214,6 +214,10 @@ def test_parse_display_name():
     assert parse_display_name("Jan <sip:1@pbx>") == "Jan"
     assert parse_display_name("<sip:0478123456@pbx>") == ""
     assert parse_display_name("sip:0478123456@pbx") == ""
+    # 3CX: soort nummer achter de naam, en het nummer als "naam"
+    assert parse_display_name('"Dehoorne, Laurens:Tel" <sip:0479@pbx>') == "Dehoorne, Laurens"
+    assert parse_display_name('"0471982312:Tel" <sip:0471982312@pbx>') == ""
+    assert parse_display_name('"+32 471 98 23 12" <sip:0471982312@pbx>') == ""
 
 
 def test_format_appointment():
