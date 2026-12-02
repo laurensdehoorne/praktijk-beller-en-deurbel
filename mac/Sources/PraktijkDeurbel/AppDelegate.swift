@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.info("=== Praktijk Beller en Deurbel \(version) gestart ===")
         config = store.load()
 
+        setupMainMenu()
         setupStatusItem()
         popup.config = { [unowned self] in self.config }
         popup.openDoor = { [unowned self] in await self.client.openDoor() }
@@ -61,6 +62,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             setStatus(.offline, "Niet ingesteld — open Instellingen…")
             settings.show(config: config)
         }
+    }
+
+    // MARK: Hoofdmenu
+
+    /// Een menubalk-app toont geen hoofdmenu, maar zonder "Wijzig"-menu werken
+    /// knippen/kopiëren/plakken (Cmd-X/C/V/A/Z) niet in de tekstvelden.
+    private func setupMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Stop Praktijk Beller en Deurbel",
+                        action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Wijzig")
+        edit.addItem(withTitle: "Herstel", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Opnieuw", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Knip", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Kopieer", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Plak", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Selecteer alles", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        main.addItem(editItem)
+
+        let windowItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Venster")
+        windowMenu.addItem(withTitle: "Sluit venster", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowItem.submenu = windowMenu
+        main.addItem(windowItem)
+        NSApp.mainMenu = main
     }
 
     // MARK: Menubalk

@@ -102,6 +102,7 @@ struct SettingsView: View {
                 }
             }
             .formStyle(.grouped)
+            .frame(maxHeight: .infinity)   // Form heeft zelf geen hoogte: vul het venster
 
             if let error = model.error {
                 Text(error).foregroundStyle(.red).font(.callout).padding(.bottom, 6)
@@ -114,7 +115,7 @@ struct SettingsView: View {
             }
             .padding([.horizontal, .bottom], 20)
         }
-        .frame(width: 520)
+        .frame(minWidth: 520, idealWidth: 520, minHeight: 420, idealHeight: 720)
     }
 }
 
@@ -137,10 +138,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let view = SettingsView(model: model,
                                 onCancel: { [weak self] in self?.window?.close() },
                                 onSave: { [weak self] in self?.save() })
-        let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable],
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 720),
+                         styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "Instellingen — Praktijk Beller en Deurbel"
         w.contentView = NSHostingView(rootView: view)
+        w.setContentSize(NSSize(width: 520, height: 720))
+        w.contentMinSize = NSSize(width: 520, height: 420)
         w.isReleasedWhenClosed = false
         w.delegate = self
         w.center()
