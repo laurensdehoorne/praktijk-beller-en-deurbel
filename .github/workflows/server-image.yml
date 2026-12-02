@@ -1,0 +1,60 @@
+name: Server image
+
+# Bouwt de Docker-image van de SIP-server (server/), test hem en zet hem op
+# GitHub Container Registry: ghcr.io/<eigenaar>/praktijk-beller-en-deurbel-server
+#  - push naar main met wijzigingen in server/ -> tag "latest"
+#  - versie-tag (v1.2.3)                       -> tag "1.2.3"
+#  - handmatig ("Run workflow")                -> enkel bouwen + testen
+# De build zelf draait `deurbel_server.py --self-test` (start pjsua2).
+
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server-image.yml']
+    tags: ['v*']
+  pull_request:
+    paths: ['server/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Logica-tests (zonder SIP)
+        run: |
+          python -m pip install --quiet aiohttp pytest pytest-aiohttp
+          cd server && python -m pytest -q
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/praktijk-beller-en-deurbel-server
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: server
+          platforms: linux/amd64
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

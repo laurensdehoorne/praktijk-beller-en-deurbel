@@ -1,0 +1,162 @@
+import AppKit
+import DeurbelCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let store = ConfigStore()
+    private var config = AppConfig()
+    private let popup = PopupController()
+    private let callerPopup = CallerPopupController()
+    private let settings = SettingsWindowController()
+    private lazy var client = ServerClient(config: { [unowned self] in self.config })
+
+    private var statusItem: NSStatusItem!
+    private let menu = NSMenu()
+    private let statusLine = NSMenuItem(title: "Verbinden met de server…", action: nil, keyEquivalent: "")
+    private var level: StatusLevel?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+        Log.info("=== Praktijk Beller en Deurbel \(version) gestart ===")
+        config = store.load()
+
+        setupStatusItem()
+        popup.config = { [unowned self] in self.config }
+        popup.openDoor = { [unowned self] in await self.client.openDoor() }
+
+        client.onStatus = { [weak self] level, text in self?.setStatus(level, text) }
+        callerPopup.config = { [unowned self] in self.config }
+
+        client.onRing = { [weak self] caller in
+            guard let self = self, self.config.doorbellEnabled else { return }
+            self.popup.showCall(caller: caller)
+        }
+        client.onCallEnded = { [weak self] in self?.popup.callEnded() }
+        client.onPhoneRing = { [weak self] id, caller, name, lookup in
+            guard let self = self, self.config.callerEnabled else { return }
+            self.callerPopup.showRing(id: id, caller: caller, name: name, lookup: lookup)
+        }
+        client.onPhoneCaller = { [weak self] id, matches, error in
+            guard let self = self, self.config.callerEnabled else { return }
+            self.callerPopup.showLookup(id: id, matches: matches, error: error)
+        }
+        client.onPhoneEnded = { [weak self] id in self?.callerPopup.ended(id: id) }
+
+        settings.onSaved = { [weak self] newConfig in
+            guard let self = self else { return }
+            self.store.save(newConfig)
+            self.config = newConfig
+            Log.info("[Config] instellingen opgeslagen (deurbel \(newConfig.doorbellEnabled ? "aan" : "uit"), beller \(newConfig.callerEnabled ? "aan" : "uit"))")
+            if !newConfig.doorbellEnabled { self.popup.close() }
+            if !newConfig.callerEnabled { self.callerPopup.close() }
+            self.updateMenu()
+            self.setStatus(.connecting, "Verbinden met de server…")
+            self.client.restart()   // nieuwe URL/token meteen gebruiken
+        }
+
+        if config.isComplete {
+            setStatus(.connecting, "Verbinden met de server…")
+            client.restart()
+        } else {
+            setStatus(.offline, "Niet ingesteld — open Instellingen…")
+            settings.show(config: config)
+        }
+    }
+
+    // MARK: Menubalk
+
+    private func setupStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(statusItemClicked)
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+
+        statusLine.isEnabled = false
+        menu.addItem(statusLine)
+        menu.addItem(.separator())
+        menu.addItem(liveItem)
+        menu.addItem(callerTestItem)
+        menu.addItem(withTitle: "Instellingen…", action: #selector(openSettings), keyEquivalent: ",")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Stop Praktijk Beller en Deurbel", action: #selector(quit), keyEquivalent: "q")
+        for item in menu.items where item.action != nil { item.target = self }
+        updateMenu()
+    }
+
+    private lazy var liveItem = NSMenuItem(title: "Camerabeeld tonen", action: #selector(toggleLive), keyEquivalent: "")
+    private lazy var callerTestItem = NSMenuItem(title: "Beller-popup testen", action: #selector(testCaller), keyEquivalent: "")
+
+    private func updateMenu() {
+        liveItem.isHidden = !config.doorbellEnabled
+        callerTestItem.isHidden = !config.callerEnabled
+        if let status = client.lastStatus {
+            let (level, text) = StatusLevel.from(status, features: config.features)
+            setStatus(level, text)
+        }
+    }
+
+    /// Toont een voorbeeld van de beller-popup (zonder server of DentAdmin).
+    @objc private func testCaller() {
+        callerPopup.showRing(id: -1, caller: "0470 12 34 56", name: "", lookup: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            self?.callerPopup.showLookup(id: -1, matches: [
+                PatientMatch(naam: "Voorbeeld", voornaam: "Jan",
+                             nextAppointment: "wo 09/12 09:30 — Controle"),
+            ], error: nil)
+        }
+    }
+
+    /// Linksklik: live camerabeeld aan/uit. Rechtsklik (of ctrl-klik): menu.
+    /// Zonder deurbel op deze Mac opent ook linksklik het menu.
+    @objc private func statusItemClicked() {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+            || !config.doorbellEnabled {
+            statusItem.menu = menu
+            statusItem.button?.performClick(nil)
+            statusItem.menu = nil
+        } else {
+            toggleLive()
+        }
+    }
+
+    @objc private func toggleLive() {
+        if popup.isVisible { popup.close() } else { popup.showLive() }
+    }
+
+    @objc private func openSettings() {
+        settings.show(config: config)
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+
+    private func setStatus(_ newLevel: StatusLevel, _ text: String) {
+        statusLine.title = text
+        statusItem.button?.toolTip = "Praktijk Beller en Deurbel — \(text)"
+        if newLevel != level {
+            level = newLevel
+            statusItem.button?.image = Self.dot(for: newLevel)
+            Log.info("[Status] \(newLevel.rawValue): \(text)")
+        }
+    }
+
+    private static func dot(for level: StatusLevel) -> NSImage {
+        let color: NSColor
+        switch level {
+        case .ok: color = .systemGreen
+        case .warn: color = .systemOrange
+        case .offline: color = .systemRed
+        case .connecting: color = .systemGray
+        }
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            color.setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 3, dy: 3)).fill()
+            return true
+        }
+        image.isTemplate = false
+        image.accessibilityDescription = "Status: \(level.rawValue)"
+        return image
+    }
+}

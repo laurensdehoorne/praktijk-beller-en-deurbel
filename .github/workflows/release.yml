@@ -1,0 +1,71 @@
+name: Build & Release
+
+# Bouwt de Swift-menubalk-app (mac/) als één universele .app (Apple Silicon
+# én Intel in hetzelfde bestand) en publiceert ze als GitHub Release.
+#  - Push een versie-tag (bv. v2.0.0) -> Release "v2.0.0" met de zip
+#  - Of start handmatig via "Run workflow" -> bouwt + bewaart de zip als
+#    build-artifact (zonder een release te maken).
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # nodig om een Release aan te maken
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Tests
+        run: mac/test.sh
+
+      - name: App bouwen (universeel)
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          [ "$GITHUB_REF_TYPE" = "tag" ] || VERSION="0.0.0-${GITHUB_SHA::7}"
+          mac/build_app.sh "$VERSION"
+
+      - name: App inpakken (zip met behoud van de .app-bundle)
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            "mac/dist/Praktijk Beller en Deurbel.app" \
+            "Praktijk-Beller-en-Deurbel-${{ github.ref_name }}.zip"
+
+      # Alleen zinvol bij een handmatige run: bij een versie-tag hangt exact
+      # dezelfde zip al permanent onder de Release hieronder.
+      - name: Bewaar als build-artifact (alleen bij een handmatige run)
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@v7
+        with:
+          name: Praktijk-Beller-en-Deurbel-app
+          path: Praktijk-Beller-en-Deurbel-*.zip
+          retention-days: 7
+
+      - name: Release (alleen bij een versie-tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Praktijk Beller en Deurbel ${{ github.ref_name }}
+          files: Praktijk-Beller-en-Deurbel-*.zip
+          body: |
+            **Praktijk Beller en Deurbel ${{ github.ref_name }}** — werkt op Apple Silicon én Intel (macOS 13 of nieuwer).
+
+            Vereist een draaiende server (map `server/`, Docker).
+
+            ### Installeren
+            1. Download de zip hieronder en pak 'm uit.
+            2. Sleep **Praktijk Beller en Deurbel.app** naar `/Applications`.
+            3. **Eerste keer openen** (de app is niet door Apple ondertekend):
+               rechtsklik op de app → **Open**. Lukt dat niet, verwijder dan de
+               quarantine-vlag in Terminal:
+               ```
+               xattr -dr com.apple.quarantine "/Applications/Praktijk Beller en Deurbel.app"
+               ```
+            4. Vul bij de eerste start het adres en het API-token van de server in, en kies of deze Mac de deurbel, de beller of beide toont.

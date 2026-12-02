@@ -1,0 +1,15 @@
+# Build-artefacten
+.venv/
+build/
+dist/
+*.pyc
+__pycache__/
+
+# Lokale config met geheimen (token) — nooit committen
+config.json
+
+# macOS
+.DS_Store
+
+# Server-secrets
+server/.env

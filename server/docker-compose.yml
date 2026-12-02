@@ -1,0 +1,16 @@
+services:
+  server:
+    build: .
+    # Of de kant-en-klare image uit GitHub Actions:
+    # image: ghcr.io/laurensdehoorne/praktijk-beller-en-deurbel-server:latest
+    container_name: praktijk-beller-deurbel
+    restart: unless-stopped
+    # Host-netwerk: SIP en RTP (willekeurige UDP-poorten) werken dan zonder
+    # extra NAT-laag van Docker. Werkt op Linux (bv. een Proxmox LXC/VM).
+    network_mode: host
+    env_file: .env
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
