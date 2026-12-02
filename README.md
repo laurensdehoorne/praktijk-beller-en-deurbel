@@ -43,6 +43,8 @@ Home Assistant is niet nodig: alles blijft werken als HA plat ligt.
   - *deurbel*: in de belgroep die de deurbel-oproep krijgt;
   - *beller* (optioneel): in de belgroep van de gewone inkomende gesprekken.
     Dit toestel rinkelt mee maar **neemt nooit op**.
+- Bij voorkeur registreren beide toestellen **via de 3CX-SBC** van de praktijk
+  (`SIP_PROXY=sip:<sbc-ip>:5060;lr`), net als de telefoons.
 - De **URL waarmee het deurrelais opengaat** — dezelfde als
   `rest_command.open_praktijkdeur` in Home Assistant.
 - Optioneel een **enkel-lezen SQL-login** op DentAdmin (leest `vw_patient` en
