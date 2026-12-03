@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let callerPopup = CallerPopupController()
     private let callerNotifier = CallerNotifier()
     private let settings = SettingsWindowController()
+    private let updater = Updater()
     private lazy var client = ServerClient(config: { [unowned self] in self.config })
 
     private var statusItem: NSStatusItem!
@@ -36,6 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         wireClient()
+        updater.canRestartNow = { [unowned self] in !self.popup.isVisible }
+        updater.onChange = { [weak self] in self?.updateMenu() }
+        updater.start()
         settings.onSaved = { [weak self] newConfig in self?.apply(newConfig) }
 
         if config.isComplete {
@@ -125,12 +129,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
         statusLine.isEnabled = false
+        // Zelf bepalen wat aan/uit staat (de update-items tijdens het installeren).
+        menu.autoenablesItems = false
         menu.addItem(statusLine)
         menu.addItem(.separator())
         menu.addItem(liveItem)
         menu.addItem(callerTestItem)
         menu.addItem(callerClearItem)
         menu.addItem(withTitle: "Instellingen…", action: #selector(openSettings), keyEquivalent: ",")
+        menu.addItem(.separator())
+        menu.addItem(updateItem)
+        menu.addItem(checkUpdatesItem)
+        menu.addItem(versionItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Stop Praktijk Beller en Deurbel", action: #selector(quit), keyEquivalent: "q")
         for item in menu.items where item.action != nil { item.target = self }
@@ -141,7 +151,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var callerClearItem = NSMenuItem(title: "Beller-meldingen wissen", action: #selector(clearCallerNotifications), keyEquivalent: "")
     private lazy var callerTestItem = NSMenuItem(title: "Beller testen", action: #selector(testCaller), keyEquivalent: "")
 
+    private lazy var updateItem = NSMenuItem(title: "", action: #selector(installUpdate), keyEquivalent: "")
+    private lazy var checkUpdatesItem = NSMenuItem(title: "Zoek naar updates", action: #selector(checkForUpdates), keyEquivalent: "")
+    private lazy var versionItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Versie \(updater.currentVersion)", action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        return item
+    }()
+
     private func updateMenu() {
+        switch updater.state {
+        case .available(let release):
+            updateItem.title = "Update naar \(release.version) installeren…"
+            updateItem.isEnabled = true
+            updateItem.isHidden = false
+        case .installing(_, let text):
+            updateItem.title = text
+            updateItem.isEnabled = false
+            updateItem.isHidden = false
+        case .idle, .checking:
+            updateItem.isHidden = true
+        }
+        checkUpdatesItem.isHidden = !updater.isEnabled
+        checkUpdatesItem.title = updater.state == .checking ? "Zoeken naar updates…" : "Zoek naar updates"
+        switch updater.state {
+        case .idle, .available: checkUpdatesItem.isEnabled = true
+        case .checking, .installing: checkUpdatesItem.isEnabled = false
+        }
+
         liveItem.isHidden = !config.doorbellEnabled
         callerTestItem.isHidden = !config.callerEnabled
         callerClearItem.isHidden = !config.callerEnabled || !config.callerAsNotification
@@ -182,6 +219,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleLive() {
         if popup.isVisible { popup.close() } else { popup.showLive() }
+    }
+
+    @objc private func installUpdate() {
+        updater.install()
+    }
+
+    @objc private func checkForUpdates() {
+        updater.check(userInitiated: true)
     }
 
     @objc private func openSettings() {

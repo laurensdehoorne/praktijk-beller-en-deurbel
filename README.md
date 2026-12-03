@@ -220,6 +220,43 @@ tail -f ~/Library/Application\ Support/Praktijk\ Beller\ en\ Deurbel/app.log
 Roteert bij 1 MB (één oude kopie: `app.log.old`). Er komen geen
 patiëntnamen of telefoonnummers in.
 
+### Updates
+
+De app werkt zichzelf bij vanuit de GitHub Releases van deze repository:
+
+- Ze kijkt ±20 s na het opstarten en daarna 1× per dag naar
+  `api.github.com/repos/<owner>/<repo>/releases/latest`. Welke repository dat
+  is, zet `build_app.sh` in de app (`PraktijkUpdateRepository` in Info.plist),
+  afgeleid uit `git remote get-url origin`; overschrijven kan met
+  `UPDATE_REPO=owner/repo ./build_app.sh 1.2.3`.
+- Is er een nieuwere versie, dan staat in het menu (rechtsklik op het
+  belletje) **Update naar X.Y.Z installeren…**. Met **Zoek naar updates** kijk
+  je meteen. Er wordt nooit vanzelf geïnstalleerd.
+- Installeren: de zip wordt gedownload, uitgepakt met `ditto`, gecontroleerd
+  (zelfde bundle-ID, verwachte versie, geldige handtekening), de
+  quarantaine-vlag gaat eraf, en de nieuwe bundel wordt in één stap verwisseld
+  met de oude op dezelfde plek (bv. `/Applications`). Een klein hulpscript
+  start de app daarna opnieuw.
+- Staat de deurbel-popup open, dan wacht de update tot die dicht is.
+- Instellingen (UserDefaults) en het API-token (Keychain, via
+  `/usr/bin/security`) blijven bewaard; macOS vraagt niets opnieuw. Ook
+  "Open bij inloggen" blijft staan.
+- Lokale builds (`0.0.0-dev`) zoeken niet naar updates.
+- Lukt het niet (geen schrijfrechten in de map, app gestart vanuit de
+  Downloads-map zodat macOS ze afschermt, netwerkfout), dan zegt de app dat en
+  blijft de huidige versie gewoon werken. Mag de gebruiker niet schrijven in
+  `/Applications`, dan opent de app de downloadpagina.
+
+**Waarom geen Sparkle?** Sparkle is het standaardpakket voor Mac-updates, maar
+past hier slecht: het moet als framework (met eigen XPC-hulpprogramma's) in de
+bundel worden ingebed en ondertekend, wat `build_app.sh` met enkel SwiftPM en
+de Command Line Tools fors ingewikkelder maakt; het vraagt een EdDSA-sleutel
+als geheim in CI plus een appcast-feed die bij elke release bijgewerkt moet
+worden; en zijn grootste meerwaarde — handtekeningcontrole met Developer ID —
+hebben we niet, want de app is ad-hoc ondertekend. De eigen updater is ±300
+regels, gebruikt de bestaande Releases als feed en vertrouwt op HTTPS van
+GitHub plus de controles hierboven.
+
 ### Een nieuwe versie publiceren
 
 ```bash

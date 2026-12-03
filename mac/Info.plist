@@ -18,6 +18,9 @@
     <string>__VERSION__</string>
     <key>CFBundleVersion</key>
     <string>__VERSION__</string>
+    <!-- GitHub-repository voor zelf-updates ("owner/repo"), door build_app.sh uit `git remote` -->
+    <key>PraktijkUpdateRepository</key>
+    <string>__UPDATE_REPO__</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <!-- Menubalk-app: geen Dock-icoon -->
