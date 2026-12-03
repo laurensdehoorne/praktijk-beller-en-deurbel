@@ -49,6 +49,9 @@ struct CallerView: View {
         .frame(width: 300)
         .fixedSize(horizontal: false, vertical: true)
         .background(Color(nsColor: .windowBackgroundColor))
+        // Geen lege strook voor de (onzichtbare) titelbalk: de aftellijn
+        // hoort tegen de bovenrand.
+        .ignoresSafeArea()
     }
 
     private var content: some View {
@@ -136,6 +139,7 @@ final class CallerPopupController {
     private var name = ""
     private var dismissed = false
     private var countdown: Timer?
+    private let placement = PanelPlacement(key: "CallerPopupPlacement")
 
     private lazy var panel: DoorbellPanel = {
         let p = DoorbellPanel()
@@ -143,8 +147,7 @@ final class CallerPopupController {
         let host = NSHostingController(rootView: CallerView(model: model))
         host.sizingOptions = [.preferredContentSize]   // venster volgt de inhoud
         p.contentViewController = host
-        if !p.setFrameUsingName("CallerPopup") { p.placeTopRight(minHeight: 160) }
-        p.setFrameAutosaveName("CallerPopup")
+        placement.attach(p)
         return p
     }()
 
@@ -190,6 +193,7 @@ final class CallerPopupController {
     }
 
     private func show() {
+        if !panel.isVisible { placement.place(panel) }
         panel.orderFrontRegardless()   // geen focus stelen: typen in DentAdmin gaat door
         let seconds = config().callerTimeout
         model.total = seconds

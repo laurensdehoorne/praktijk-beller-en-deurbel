@@ -215,17 +215,85 @@ final class DoorbellPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+}
 
-    /// Rechtsboven op het hoofdscherm, net onder de menubalk. `below` schuift
-    /// het paneel zoveel punten naar beneden (de deurbel-popup komt onder de
-    /// plek van de beller-popup, zodat ze elkaar niet bedekken).
-    func placeTopRight(minHeight: CGFloat = 0, below: CGFloat = 0) {
-        guard let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else {
-            center(); return
+/// Waar een paneel verschijnt. Standaard rechtsboven; pas als de gebruiker
+/// het zelf versleept of vergroot, wordt die plek onthouden (als afstand tot
+/// de rechter- en bovenrand, zodat het ook klopt als het paneel van hoogte
+/// verandert of de schermindeling wijzigt). Bewust geen frame-autosave van
+/// AppKit: die bewaart ook verschuivingen die de gebruiker niet deed.
+@MainActor
+final class PanelPlacement: NSObject, NSWindowDelegate {
+    private let key: String
+    private let defaultTop: CGFloat
+    private let margin: CGFloat = 20
+    private var userMoving = false
+    private var placing = false
+
+    /// `defaultTop`: extra afstand tot de bovenrand bij de standaardplek.
+    init(key: String, defaultTop: CGFloat = 0) {
+        self.key = key
+        self.defaultTop = defaultTop
+    }
+
+    private var saved: [String: Double]? {
+        get { UserDefaults.standard.dictionary(forKey: key) as? [String: Double] }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+
+    func attach(_ panel: NSPanel) {
+        panel.delegate = self
+        if let s = saved, let w = s["width"], let h = s["height"], panel.styleMask.contains(.resizable) {
+            panel.setContentSize(NSSize(width: w, height: h))
         }
-        let size = frame.size
-        setFrameOrigin(NSPoint(x: screen.maxX - size.width - 20,
-                               y: max(screen.minY, screen.maxY - max(size.height, minHeight) - 20 - below)))
+    }
+
+    /// Op de onthouden of standaardplek zetten, met de bovenkant als anker.
+    func place(_ panel: NSWindow) {
+        guard let screen = (panel.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return }
+        let size = panel.frame.size
+        let right = saved?["right"].map { CGFloat($0) } ?? margin
+        let top = saved?["top"].map { CGFloat($0) } ?? (margin + defaultTop)
+        var x = screen.maxX - right - size.width
+        var y = screen.maxY - top - size.height
+        x = min(max(x, screen.minX), screen.maxX - size.width)
+        y = min(max(y, screen.minY), screen.maxY - size.height)
+        placing = true
+        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        placing = false
+    }
+
+    private func remember(_ window: NSWindow) {
+        guard let screen = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        var s: [String: Double] = [
+            "right": Double(screen.maxX - window.frame.maxX),
+            "top": Double(screen.maxY - window.frame.maxY),
+        ]
+        if window.styleMask.contains(.resizable) {
+            let content = window.contentRect(forFrameRect: window.frame).size
+            s["width"] = Double(content.width)
+            s["height"] = Double(content.height)
+        }
+        saved = s
+    }
+
+    // Alleen door de gebruiker: windowWillMove komt enkel bij slepen.
+    func windowWillMove(_ notification: Notification) { userMoving = true }
+
+    func windowDidMove(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow, userMoving, !placing else { return }
+        remember(w)
+        if NSEvent.pressedMouseButtons == 0 { userMoving = false }
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        if let w = notification.object as? NSWindow { remember(w) }
+    }
+
+    /// De inhoud werd hoger of lager (beller-popup): bovenkant op zijn plek houden.
+    func windowDidResize(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow, !w.inLiveResize, !userMoving else { return }
+        place(w)
     }
 }
 
@@ -243,15 +311,13 @@ final class PopupController {
 
     private let poller = SnapshotPoller()
     private var countdown: Timer?
+    // Standaard rechtsboven, onder de plek van de beller-popup.
+    private let placement = PanelPlacement(key: "DoorbellPopupPlacement",
+                                           defaultTop: CallerPopupController.reservedHeight)
     private lazy var panel: DoorbellPanel = {
         let p = DoorbellPanel()
         p.contentView = FirstClickHostingView(rootView: PopupView(model: model))
-        // Eerste keer rechtsboven, onder de plek van de beller-popup; daarna
-        // positie/grootte onthouden zodra de gebruiker het venster verplaatst.
-        // (Nieuwe naam: de oude bewaarde grootte van 500 × 470 hoort bij het
-        // vorige ontwerp.)
-        if !p.setFrameUsingName("DoorbellPopupCompact") { p.placeTopRight(below: CallerPopupController.reservedHeight) }
-        p.setFrameAutosaveName("DoorbellPopupCompact")
+        placement.attach(p)
         return p
     }()
 
@@ -300,6 +366,7 @@ final class PopupController {
 
     private func show() {
         if !panel.isVisible { model.image = nil }
+        if !panel.isVisible { placement.place(panel) }
         // orderFrontRegardless i.p.v. makeKeyAndOrderFront: geen focus stelen.
         panel.orderFrontRegardless()
         let model = self.model
