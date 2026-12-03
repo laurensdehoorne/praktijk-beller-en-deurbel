@@ -23,102 +23,114 @@ final class PopupModel: ObservableObject {
 
 // MARK: - Weergave
 
+/// Compact: het camerabeeld is de popup. Eén strook eronder met titel en de
+/// knop; de aftelling is een lijn die over de bovenrand van het beeld leegloopt.
 struct PopupView: View {
     @ObservedObject var model: PopupModel
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
             video
-            Divider()
-            footer
+            bar
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .ignoresSafeArea()
     }
 
-    private var header: some View {
-        HStack(spacing: 10) {
-            Text(model.icon).font(.system(size: 24))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(model.title).font(.system(size: 15, weight: .bold))
-                Text(model.subtitle)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            Spacer(minLength: 8)
-            if model.showCountdown {
-                CountdownRing(value: model.secondsLeft, total: model.total)
-            }
-            Button(action: model.onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(Color.secondary.opacity(0.15)))
-            }
-            .buttonStyle(.plain)
-            .help("Sluiten")
-        }
-        .padding(.leading, 18)
-        .padding(.trailing, 14)
-        .padding(.top, 6)   // ruimte voor de (onzichtbare) titelbalk
-        .frame(height: 70)
-    }
-
     private var video: some View {
-        ZStack {
+        ZStack(alignment: .topTrailing) {
             Color.black
             if let image = model.image {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Text("📷  Verbinden met camera…")
-                    .font(.system(size: 14))
+                Text("Verbinden met camera…")
+                    .font(.system(size: 13))
                     .foregroundStyle(Color(white: 0.56))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            if model.showCountdown && (model.door == .ready || model.door == .busy) {
+                CountdownLine(value: model.secondsLeft, total: model.total,
+                              color: model.door == .busy ? .gray : .accentColor)
+            }
+            Button(action: model.onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(Color.black.opacity(0.5)))
+            }
+            .buttonStyle(.plain)
+            .help("Sluiten")
+            .padding(8)
         }
-        .frame(minHeight: 180)
+        .frame(minHeight: 150)
     }
 
-    private var footer: some View {
-        GeometryReader { geo in
-            HStack(spacing: 10) {
-                Button(action: model.onClose) {
-                    Text("Sluiten").frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .buttonStyle(PillStyle(color: Color.secondary.opacity(0.18), text: .primary))
-                .frame(width: (geo.size.width - 10) / 3)
-                .keyboardShortcut(.cancelAction)
-
-                Button(action: model.onOpenDoor) {
-                    Text(doorTitle).frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .buttonStyle(PillStyle(color: doorColor, text: .white))
-                .disabled(model.door == .busy || model.door == .success)
+    private var bar: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(titleText)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                Text(subtitleText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(model.door == .failed ? Color.red : Color.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
+            Spacer(minLength: 4)
+            Button(action: model.onOpenDoor) {
+                Label(doorTitle, systemImage: doorSymbol)
+                    .labelStyle(DoorLabelStyle(showIcon: model.door != .busy))
+            }
+            .buttonStyle(DoorButtonStyle(color: doorColor))
+            .disabled(model.door == .busy || model.door == .success)
         }
-        .padding(16)
-        .frame(height: 88)
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .frame(height: 48)
+    }
+
+    private var titleText: String {
+        model.door == .failed ? "Deur niet geopend" : model.title
+    }
+
+    private var subtitleText: String {
+        switch model.door {
+        case .busy: return "Deur wordt geopend…"
+        case .success: return "Sluit vanzelf"
+        case .failed: return model.subtitle
+        case .ready:
+            guard model.showCountdown else { return model.subtitle }
+            return "\(model.subtitle) · sluit over \(max(0, model.secondsLeft)) s"
+        }
     }
 
     private var doorTitle: String {
         switch model.door {
-        case .ready: return "🔓  Open deur"
-        case .busy: return "⏳  Bezig…"
-        case .success: return "✅  Deur open"
-        case .failed: return "⚠️  Mislukt — opnieuw"
+        case .ready: return "Open deur"
+        case .busy: return "Bezig…"
+        case .success: return "Deur open"
+        case .failed: return "Opnieuw"
+        }
+    }
+
+    private var doorSymbol: String {
+        switch model.door {
+        case .ready, .busy: return "door.left.hand.open"
+        case .success: return "checkmark"
+        case .failed: return "arrow.clockwise"
         }
     }
 
     private var doorColor: Color {
         switch model.door {
-        case .ready: return .blue
+        case .ready: return .accentColor
         case .busy: return .gray
         case .success: return .green
         case .failed: return .red
@@ -126,36 +138,48 @@ struct PopupView: View {
     }
 }
 
-struct PillStyle: ButtonStyle {
-    let color: Color
-    let text: Color
-
+struct DoorLabelStyle: LabelStyle {
+    let showIcon: Bool
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(text)
-            .background(RoundedRectangle(cornerRadius: 14).fill(color))
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: 14))
+        HStack(spacing: 5) {
+            if showIcon { configuration.icon }
+            configuration.title
+        }
     }
 }
 
-struct CountdownRing: View {
+struct DoorButtonStyle: ButtonStyle {
+    let color: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: 8).fill(color))
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// Aftelling als dunne lijn over de bovenrand van het camerabeeld.
+struct CountdownLine: View {
     let value: Int
     let total: Int
+    let color: Color
 
     var body: some View {
-        ZStack {
-            Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 3)
-            Circle()
-                .trim(from: 0, to: CGFloat(max(0, value)) / CGFloat(max(1, total)))
-                .stroke(Color.blue, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+        GeometryReader { geo in
+            Rectangle()
+                .fill(color)
+                .frame(width: geo.size.width * CGFloat(max(0, value)) / CGFloat(max(1, total)),
+                       height: 3)
                 .animation(.linear(duration: 1), value: value)
-            Text("\(max(0, value))").font(.system(size: 13, weight: .bold)).monospacedDigit()
         }
-        .frame(width: 34, height: 34)
-        .padding(.trailing, 6)
+        .frame(height: 3)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
     }
 }
 
@@ -164,9 +188,9 @@ struct CountdownRing: View {
 /// Zwevend paneel dat verschijnt ZONDER de focus te stelen (typen in een ander
 /// programma gaat gewoon door), ook boven schermvullende apps en op elke Space.
 final class DoorbellPanel: NSPanel {
-    init() {
+    init(size: NSSize = NSSize(width: 320, height: 290)) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 470),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel, .resizable],
             backing: .buffered, defer: false
         )
@@ -181,11 +205,32 @@ final class DoorbellPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isMovableByWindowBackground = true
         isReleasedWhenClosed = false
-        minSize = NSSize(width: 360, height: 320)
+        minSize = NSSize(width: 280, height: 250)
+        // Een klik op een knop maakt het paneel NIET het sleutelvenster:
+        // toetsaanslagen blijven naar het programma gaan waarin je typt. Enkel
+        // wie bewust tekst selecteert (bv. het nummer in de beller-popup)
+        // geeft het paneel even het toetsenbord.
+        becomesKeyOnlyIfNeeded = true
     }
 
-    // Klikken op een knop mag werken zonder de app te activeren.
     override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    /// Rechtsboven op het hoofdscherm, net onder de menubalk.
+    func placeTopRight(minHeight: CGFloat = 0) {
+        guard let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else {
+            center(); return
+        }
+        let size = frame.size
+        setFrameOrigin(NSPoint(x: screen.maxX - size.width - 20,
+                               y: screen.maxY - max(size.height, minHeight) - 20))
+    }
+}
+
+/// Knoppen moeten op de eerste klik reageren, ook al is het paneel niet het
+/// sleutelvenster en de app niet actief.
+final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 @MainActor
@@ -198,10 +243,12 @@ final class PopupController {
     private var countdown: Timer?
     private lazy var panel: DoorbellPanel = {
         let p = DoorbellPanel()
-        p.contentView = NSHostingView(rootView: PopupView(model: model))
-        // Positie/grootte onthouden; de eerste keer centreren.
-        if !p.setFrameUsingName("DoorbellPopup") { p.center() }
-        p.setFrameAutosaveName("DoorbellPopup")
+        p.contentView = FirstClickHostingView(rootView: PopupView(model: model))
+        // Eerste keer rechtsboven; daarna positie/grootte onthouden zodra de
+        // gebruiker het venster verplaatst. (Nieuwe naam: de oude bewaarde
+        // grootte van 500 × 470 hoort bij het vorige ontwerp.)
+        if !p.setFrameUsingName("DoorbellPopupCompact") { p.placeTopRight() }
+        p.setFrameAutosaveName("DoorbellPopupCompact")
         return p
     }()
 
@@ -291,7 +338,7 @@ final class PopupController {
             } else {
                 // Niet stil sluiten: de deur is NIET open. Opnieuw proberen kan.
                 model.door = .failed
-                model.subtitle = "Deur niet geopend: \(result.detail)"
+                model.subtitle = result.detail
             }
         }
     }

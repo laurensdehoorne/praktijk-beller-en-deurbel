@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Deurbel-popup — compact voorstel</title>
+<style>
+  :root {
+    --panel: #ffffff;
+    --ink: #1d1d1f;
+    --muted: #6e6e73;
+    --hair: rgba(0,0,0,.09);
+    --blue: #0a66d8;
+    --green: #1f8f3a;
+    --red: #c9302c;
+    --grey: #8e8e93;
+    --desk: #dfe3e8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 32px 56px;
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    color: var(--ink); background: var(--desk);
+  }
+  h1 { font-size: 20px; font-weight: 650; margin: 0 0 4px; }
+  .intro { color: var(--muted); max-width: 64ch; margin: 0 0 32px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 36px 32px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { margin-top: 10px; color: var(--muted); max-width: 320px; }
+  figcaption b { color: var(--ink); font-weight: 600; }
+
+  /* ---- het paneel ---- */
+  .pop {
+    width: 320px; background: var(--panel); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 0 14px 40px rgba(0,0,0,.22);
+  }
+  .cam {
+    position: relative; aspect-ratio: 4 / 3; background:
+      radial-gradient(ellipse 22% 30% at 50% 46%, #6b6259 0 60%, transparent 62%),
+      radial-gradient(ellipse 34% 40% at 50% 100%, #4a4440 0 70%, transparent 72%),
+      linear-gradient(90deg, #2a2c2e 0 22%, #3b3f43 22% 78%, #2a2c2e 78%);
+  }
+  .cam.wait { background: #000; display: grid; place-items: center; color: #8e8e93; }
+  .ring { /* aftelling: lijn die leegloopt over de bovenrand */
+    position: absolute; left: 0; top: 0; height: 3px; background: var(--blue);
+  }
+  .x {
+    position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%;
+    border: 0; background: rgba(0,0,0,.45); color: #fff; display: grid; place-items: center;
+    backdrop-filter: blur(8px); cursor: pointer;
+  }
+  .x svg { width: 9px; height: 9px; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; }
+  .who { flex: 1; min-width: 0; }
+  .who b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who span { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .who span.err { color: var(--red); }
+  .open {
+    height: 32px; padding: 0 14px; border: 0; border-radius: 8px; color: #fff;
+    font: 600 13px -apple-system, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 6px;
+    background: var(--blue); cursor: pointer; white-space: nowrap;
+  }
+  .open svg { width: 14px; height: 14px; }
+  .open.busy { background: var(--grey); }
+  .open.ok { background: var(--green); }
+  .open.fail { background: var(--red); }
+
+  /* ---- vergelijking ---- */
+  .compare { position: relative; width: 500px; height: 470px; border: 1.5px dashed #9aa1a9; border-radius: 12px; }
+  .compare .pop { position: absolute; left: 0; top: 0; }
+  .compare em { position: absolute; right: 12px; bottom: 10px; font-style: normal; color: var(--muted); }
+
+  .notes { margin-top: 44px; max-width: 70ch; }
+  .notes h2 { font-size: 15px; margin: 0 0 8px; }
+  .notes li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+
+<h1>Deurbel-popup — compact voorstel</h1>
+<p class="intro">Het camerabeeld is de popup. Kop en voetbalk zijn samengevoegd tot één smalle strook onder het beeld; de aftelling is een lijn die over de bovenrand leegloopt. Van 500 × 470 naar 320 × 290 pt, zonder dat het beeld kleiner wordt dan nodig om een gezicht te herkennen.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="xmark" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="door" viewBox="0 0 16 16"><path d="M3 14.5h10M4.5 14.5V2.2l6-.9v13.2M8.6 8.3v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="check" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="retry" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.6h-2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="grid">
+
+  <figure>
+    <div class="pop">
+      <div class="cam"><div class="ring" style="width:72%"></div>
+        <button class="x" aria-label="Sluiten"><svg><use href="#xmark"/></svg></button></div>
+      <div class="bar">
+        <div class="who"><b>Iemand aan de deur</b><span>Deurbel · sluit over 22 s</span></div>
+        <button class="open"><svg><use href="#door"/></svg>Open deur</button>
+      </div>
+    </div>
+    <figcaption><b>Gebeld.</b> Eén knop. Sluiten via ✕ of Esc; de aparte Sluiten-knop vervalt.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="pop">
+      <div class="cam"><div class="ring" style="width:58%; background:var(--grey)"></div>
+        <button class="x" aria-label="Sluiten"><svg><use href="#xmark"/></svg></button></div>
+      <div class="bar">
+        <div class="who"><b>Iemand aan de deur</b><span>Deur wordt geopend…</span></div>
+        <button class="open busy" disabled>Bezig…</button>
+      </div>
+    </div>
+    <figcaption><b>Bezig.</b> Aftelling pauzeert (lijn grijs), knop uitgeschakeld.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="pop">
+      <div class="cam">
+        <button class="x" aria-label="Sluiten"><svg><use href="#xmark"/></svg></button></div>
+      <div class="bar">
+        <div class="who"><b>Iemand aan de deur</b><span>Sluit vanzelf</span></div>
+        <button class="open ok" disabled><svg><use href="#check"/></svg>Deur open</button>
+      </div>
+    </div>
+    <figcaption><b>Gelukt.</b> Groen, 1,2 s later dicht — zoals nu.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="pop">
+      <div class="cam">
+        <button class="x" aria-label="Sluiten"><svg><use href="#xmark"/></svg></button></div>
+      <div class="bar">
+        <div class="who"><b>Deur niet geopend</b><span class="err">Geen antwoord van de deuropener</span></div>
+        <button class="open fail"><svg><use href="#retry"/></svg>Opnieuw</button>
+      </div>
+    </div>
+    <figcaption><b>Mislukt.</b> De fout komt in de titel, niet in een lange knoptekst; de popup blijft staan.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="pop">
+      <div class="cam wait">Verbinden met camera…
+        <button class="x" aria-label="Sluiten"><svg><use href="#xmark"/></svg></button></div>
+      <div class="bar">
+        <div class="who"><b>Live camerabeeld</b><span>Deurbel</span></div>
+        <button class="open"><svg><use href="#door"/></svg>Open deur</button>
+      </div>
+    </div>
+    <figcaption><b>Live, via menubalk.</b> Geen aftellijn. Zwart vlak met tekst tot het eerste beeld binnen is.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="compare">
+      <div class="pop">
+        <div class="cam"><div class="ring" style="width:72%"></div>
+          <button class="x" aria-label="Sluiten"><svg><use href="#xmark"/></svg></button></div>
+        <div class="bar">
+          <div class="who"><b>Iemand aan de deur</b><span>Deurbel · sluit over 22 s</span></div>
+          <button class="open"><svg><use href="#door"/></svg>Open deur</button>
+        </div>
+      </div>
+      <em>huidige popup: 500 × 470</em>
+    </div>
+    <figcaption><b>Ter vergelijking.</b> Ruim 60 % minder schermoppervlak.</figcaption>
+  </figure>
+
+</div>
+
+<div class="notes">
+  <h2>Wat er verandert in <code>Popup.swift</code></h2>
+  <ul>
+    <li><b>Geen kop van 70 pt en voetbalk van 88 pt meer.</b> Eén strook van ±48 pt: titel + ondertitel links, knop rechts (32 pt hoog, <code>.controlSize(.large)</code>-formaat).</li>
+    <li><b>Aftelring → lijn van 3 pt</b> bovenaan het beeld (<code>GeometryReader</code> + <code>Rectangle().frame(width: w * fractie)</code>, lineaire animatie). Seconden staan als tekst in de ondertitel.</li>
+    <li><b>Sluiten-knop vervalt.</b> ✕ ligt als klein glazen rondje op het beeld (<code>.ultraThinMaterial</code>), Esc blijft <code>.cancelAction</code>. Enter wordt <code>.defaultAction</code> op Open deur.</li>
+    <li><b>SF Symbols i.p.v. emoji</b>: <code>door.left.hand.open</code>, <code>checkmark</code>, <code>arrow.clockwise</code>. Mislukt-tekst naar titel/ondertitel, knop zegt alleen “Opnieuw”.</li>
+    <li><b>Paneel</b>: standaard 320 × 290, <code>minSize</code> 280 × 250, beeld blijft 4:3 en schaalt mee bij vergroten. Hoeken 12 pt, geen dividers.</li>
+  </ul>
+</div>
+
+</body>
+</html>

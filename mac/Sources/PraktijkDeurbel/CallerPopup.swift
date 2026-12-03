@@ -19,72 +19,104 @@ final class CallerModel: ObservableObject {
 struct CallerView: View {
     @ObservedObject var model: CallerModel
 
+    private var card: CallerCard { model.card }
+    private var lookingUp: Bool { card.status.hasPrefix("Opzoeken in") }
+    private var failed: Bool { card.status.hasPrefix("Opzoeken mislukt") }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                Text("☎️").font(.system(size: 24))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.card.title)
-                        .font(.system(size: 17, weight: .bold))
-                        .lineLimit(2)
-                        .textSelection(.enabled)
-                    Text(numberLine)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-                Spacer(minLength: 8)
-                CountdownRing(value: model.secondsLeft, total: model.total)
-                Button(action: model.onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(Color.secondary.opacity(0.15)))
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .help("Sluiten")
-            }
+        ZStack(alignment: .topTrailing) {
+            content
+                .padding(.leading, 14)
+                .padding(.trailing, 36)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            if !model.card.status.isEmpty {
-                HStack(spacing: 6) {
-                    if model.card.status.hasPrefix("Opzoeken in") {
-                        ProgressView().controlSize(.small)
-                    }
-                    Text(model.card.status)
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-            }
+            CountdownLine(value: model.secondsLeft, total: model.total,
+                          color: model.ended ? .gray : .accentColor)
 
-            if model.card.patients.count == 1, let p = model.card.patients.first {
-                Text(p.appointmentText).font(.system(size: 13))
-            } else if model.card.patients.count > 1 {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(model.card.patients.enumerated()), id: \.offset) { _, p in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(p.fullName).font(.system(size: 13, weight: .semibold))
-                            Text(p.appointmentText)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
+            Button(action: model.onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20, height: 20)
+                    .background(Circle().fill(Color.secondary.opacity(0.15)))
             }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .help("Sluiten")
+            .padding(9)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
-        .padding(.bottom, 16)
-        .frame(width: 400, alignment: .leading)
+        .frame(width: 300)
         .fixedSize(horizontal: false, vertical: true)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private var numberLine: String {
-        let base = "Telefoon · \(model.card.number)"
-        return model.ended ? base + " · opgenomen of ingehaakt" : base
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(card.title)
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(2)
+                .textSelection(.enabled)
+
+            if !secondLine.isEmpty {
+                HStack(spacing: 6) {
+                    if lookingUp { ProgressView().controlSize(.mini) }
+                    Text(secondLine)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .textSelection(.enabled)
+                }
+            }
+
+            if !card.status.isEmpty && !lookingUp {
+                Text(card.status)
+                    .font(.system(size: 12))
+                    .foregroundStyle(failed ? Color.red : Color.secondary)
+                    .lineLimit(2)
+                    .padding(.top, 3)
+            }
+
+            if card.patients.count == 1, let p = card.patients.first {
+                Text(p.appointmentText)
+                    .font(.system(size: 12))
+                    .padding(.top, 3)
+            } else if card.patients.count > 1 {
+                patientList.padding(.top, 5)
+            }
+        }
+    }
+
+    /// Nummer (tenzij het al de titel is), "opzoeken…" en "opgenomen", in één regel.
+    private var secondLine: String {
+        var parts: [String] = []
+        if card.number != card.title { parts.append(card.number) }
+        if lookingUp { parts.append(card.status) }
+        if model.ended { parts.append("opgenomen of ingehaakt") }
+        return parts.joined(separator: " · ")
+    }
+
+    private var patientList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Divider()
+            ForEach(Array(card.patients.enumerated()), id: \.offset) { i, p in
+                if i > 0 { Divider() }
+                HStack(spacing: 10) {
+                    Text(p.fullName)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .textSelection(.enabled)
+                    Spacer(minLength: 4)
+                    Text(p.nextAppointment.isEmpty ? "geen afspraak" : p.nextAppointment)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                .padding(.vertical, 5)
+            }
+        }
     }
 }
 
@@ -107,7 +139,7 @@ final class CallerPopupController {
         let host = NSHostingController(rootView: CallerView(model: model))
         host.sizingOptions = [.preferredContentSize]   // venster volgt de inhoud
         p.contentViewController = host
-        if !p.setFrameUsingName("CallerPopup") { placeTopRight(p) }
+        if !p.setFrameUsingName("CallerPopup") { p.placeTopRight(minHeight: 160) }
         p.setFrameAutosaveName("CallerPopup")
         return p
     }()
@@ -168,12 +200,5 @@ final class CallerPopupController {
         }
         RunLoop.main.add(timer, forMode: .common)
         countdown = timer
-    }
-
-    private func placeTopRight(_ p: NSPanel) {
-        guard let screen = NSScreen.main?.visibleFrame else { p.center(); return }
-        let size = p.frame.size
-        p.setFrameOrigin(NSPoint(x: screen.maxX - size.width - 20,
-                                 y: screen.maxY - max(size.height, 160) - 20))
     }
 }

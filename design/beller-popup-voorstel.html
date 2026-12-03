@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Beller-popup — compact voorstel</title>
+<style>
+  :root {
+    --panel: #ffffff; --ink: #1d1d1f; --muted: #6e6e73; --hair: rgba(0,0,0,.08);
+    --blue: #0a66d8; --red: #c9302c; --grey: #aeaeb2; --desk: #dfe3e8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 32px 56px;
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    color: var(--ink); background: var(--desk);
+  }
+  h1 { font-size: 20px; font-weight: 650; margin: 0 0 4px; }
+  .intro { color: var(--muted); max-width: 64ch; margin: 0 0 32px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 36px 32px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { margin-top: 10px; color: var(--muted); max-width: 300px; }
+  figcaption b { color: var(--ink); font-weight: 600; }
+
+  .pop {
+    position: relative; width: 300px; background: var(--panel); border-radius: 12px; overflow: hidden;
+    padding: 11px 36px 11px 14px;
+    box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 0 14px 40px rgba(0,0,0,.22);
+  }
+  .line { position: absolute; left: 0; top: 0; height: 3px; background: var(--blue); }
+  .line.done { background: var(--grey); }
+  .x {
+    position: absolute; top: 9px; right: 9px; width: 20px; height: 20px; border-radius: 50%;
+    border: 0; background: rgba(0,0,0,.07); color: var(--muted); display: grid; place-items: center;
+  }
+  .x svg { width: 8px; height: 8px; }
+  .name { font-size: 15px; font-weight: 600; line-height: 1.25; }
+  .num { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+  .info { font-size: 12px; margin-top: 4px; }
+  .info.muted { color: var(--muted); }
+  .info.err { color: var(--red); }
+  .spin {
+    width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,.15);
+    border-top-color: var(--muted); display: inline-block;
+  }
+  .tag { font-size: 11px; color: var(--muted); }
+  .list { margin-top: 6px; border-top: 1px solid var(--hair); }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--hair); font-size: 12px; }
+  .row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .row b { font-weight: 600; white-space: nowrap; }
+  .row span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  .compare { position: relative; width: 400px; height: 132px; border: 1.5px dashed #9aa1a9; border-radius: 12px; }
+  .compare .pop { position: absolute; left: 0; top: 0; }
+  .compare em { position: absolute; right: 12px; bottom: 8px; font-style: normal; color: var(--muted); }
+
+  .notes { margin-top: 44px; max-width: 70ch; }
+  .notes h2 { font-size: 15px; margin: 0 0 8px; }
+  .notes li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+
+<h1>Beller-popup — compact voorstel</h1>
+<p class="intro">Zelfde familie als de nieuwe deurbel-popup: geen emoji, geen aftelring, maar een lijn die over de bovenrand leegloopt en een klein ✕. De naam is het eerste wat je leest; nummer en afspraak staan er klein onder. Van 400 naar 300 pt breed, en in het gewone geval 3 regels hoog.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="xmark" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="grid">
+
+  <figure>
+    <div class="pop"><div class="line" style="width:80%"></div>
+      <button class="x"><svg><use href="#xmark"/></svg></button>
+      <div class="name">0478 12 34 56</div>
+      <div class="num"><i class="spin"></i>Opzoeken in DentAdmin…</div>
+    </div>
+    <figcaption><b>Gaat over.</b> Meteen het nummer; zolang er gezocht wordt, staat dat er klein onder.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="pop"><div class="line" style="width:64%"></div>
+      <button class="x"><svg><use href="#xmark"/></svg></button>
+      <div class="name">Marie Vandenbroucke</div>
+      <div class="num">0478 12 34 56</div>
+      <div class="info">Volgende afspraak: di 9 dec, 10:30</div>
+    </div>
+    <figcaption><b>Eén patiënt.</b> Het gewone geval: naam, nummer, afspraak.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="pop"><div class="line" style="width:64%"></div>
+      <button class="x"><svg><use href="#xmark"/></svg></button>
+      <div class="name">3 patiënten</div>
+      <div class="num">0478 12 34 56</div>
+      <div class="list">
+        <div class="row"><b>Marie Vandenbroucke</b><span>di 9 dec, 10:30</span></div>
+        <div class="row"><b>Lucas Vandenbroucke</b><span>di 9 dec, 11:00</span></div>
+        <div class="row"><b>Emma Vandenbroucke</b><span>geen afspraak</span></div>
+      </div>
+    </div>
+    <figcaption><b>Gezin op één nummer.</b> Eén regel per patiënt, afspraak rechts uitgelijnd.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="pop"><div class="line" style="width:50%"></div>
+      <button class="x"><svg><use href="#xmark"/></svg></button>
+      <div class="name">Onbekende beller</div>
+      <div class="num">0478 12 34 56</div>
+      <div class="info muted">Geen patiënt gevonden</div>
+    </div>
+    <figcaption><b>Niet gevonden.</b> Toont de 3CX-naam als die er is, anders “Onbekende beller”.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="pop"><div class="line" style="width:50%"></div>
+      <button class="x"><svg><use href="#xmark"/></svg></button>
+      <div class="name">0478 12 34 56</div>
+      <div class="info err">Opzoeken mislukt: DentAdmin antwoordt niet</div>
+    </div>
+    <figcaption><b>Fout.</b> In rood, het nummer blijft bovenaan staan.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="pop"><div class="line done" style="width:30%"></div>
+      <button class="x"><svg><use href="#xmark"/></svg></button>
+      <div class="name">Marie Vandenbroucke</div>
+      <div class="num">0478 12 34 56 <span class="tag">· opgenomen of ingehaakt</span></div>
+      <div class="info">Volgende afspraak: di 9 dec, 10:30</div>
+    </div>
+    <figcaption><b>Gesprek voorbij.</b> Lijn wordt grijs; de kaart blijft staan tot de tijd om is.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="compare">
+      <div class="pop"><div class="line" style="width:64%"></div>
+        <button class="x"><svg><use href="#xmark"/></svg></button>
+        <div class="name">Marie Vandenbroucke</div>
+        <div class="num">0478 12 34 56</div>
+        <div class="info">Volgende afspraak: di 9 dec, 10:30</div>
+      </div>
+      <em>huidige popup: 400 breed</em>
+    </div>
+    <figcaption><b>Ter vergelijking.</b> Een kwart smaller en ±30 pt lager.</figcaption>
+  </figure>
+
+</div>
+
+<div class="notes">
+  <h2>Wat er verandert in <code>CallerPopup.swift</code></h2>
+  <ul>
+    <li><b>☎️ en de aftelring vallen weg.</b> Aftelling wordt dezelfde <code>CountdownLine</code> als in de deurbel-popup; grijs zodra het gesprek voorbij is.</li>
+    <li><b>Naam 15 pt semibold</b> (was 17 bold), nummer en afspraak 12 pt. “Telefoon ·” voor het nummer valt weg: dat het om de telefoon gaat zie je al.</li>
+    <li><b>Breedte 300 i.p.v. 400</b>, padding 14/11 pt. ✕ is een klein rondje van 20 pt rechtsboven.</li>
+    <li><b>Meerdere patiënten</b> als compacte rijen met de datum rechts, zonder “Volgende afspraak:” ervoor.</li>
+    <li>Naam en nummer blijven selecteerbaar om te kopiëren.</li>
+  </ul>
+</div>
+
+</body>
+</html>
