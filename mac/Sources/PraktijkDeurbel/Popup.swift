@@ -294,6 +294,7 @@ final class PanelPlacement: NSObject, NSWindowDelegate {
     func windowDidResize(_ notification: Notification) {
         guard let w = notification.object as? NSWindow, !w.inLiveResize, !userMoving else { return }
         place(w)
+        w.invalidateShadow()   // schaduw volgt de nieuwe vorm (randloos paneel)
     }
 }
 

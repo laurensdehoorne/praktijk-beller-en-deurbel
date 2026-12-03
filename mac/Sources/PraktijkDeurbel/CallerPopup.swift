@@ -49,9 +49,10 @@ struct CallerView: View {
         .frame(width: 300)
         .fixedSize(horizontal: false, vertical: true)
         .background(Color(nsColor: .windowBackgroundColor))
-        // Geen lege strook voor de (onzichtbare) titelbalk: de aftellijn
-        // hoort tegen de bovenrand.
-        .ignoresSafeArea()
+        // Randloos venster: zelf de afgeronde hoeken en een fijne rand.
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
     }
 
     private var content: some View {
@@ -143,7 +144,12 @@ final class CallerPopupController {
 
     private lazy var panel: DoorbellPanel = {
         let p = DoorbellPanel()
-        p.styleMask.remove(.resizable)
+        // Zonder titelbalk: anders houdt het venster een lege strook vrij
+        // (boven of onder de inhoud) met de hoogte van die titelbalk.
+        p.styleMask = [.borderless, .nonactivatingPanel]
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = true
         let host = NSHostingController(rootView: CallerView(model: model))
         host.sizingOptions = [.preferredContentSize]   // venster volgt de inhoud
         p.contentViewController = host
