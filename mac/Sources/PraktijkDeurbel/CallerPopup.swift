@@ -125,6 +125,10 @@ struct CallerView: View {
 @MainActor
 final class CallerPopupController {
     let model = CallerModel()
+
+    /// Ruimte die de deurbel-popup rechtsboven vrijlaat voor de beller-popup
+    /// (de beller-popup zelf, ±120–200 pt hoog, plus wat lucht).
+    static let reservedHeight: CGFloat = 170
     var config: () -> AppConfig = { AppConfig() }
 
     private var currentID: Int?

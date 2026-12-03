@@ -216,14 +216,16 @@ final class DoorbellPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
-    /// Rechtsboven op het hoofdscherm, net onder de menubalk.
-    func placeTopRight(minHeight: CGFloat = 0) {
+    /// Rechtsboven op het hoofdscherm, net onder de menubalk. `below` schuift
+    /// het paneel zoveel punten naar beneden (de deurbel-popup komt onder de
+    /// plek van de beller-popup, zodat ze elkaar niet bedekken).
+    func placeTopRight(minHeight: CGFloat = 0, below: CGFloat = 0) {
         guard let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else {
             center(); return
         }
         let size = frame.size
         setFrameOrigin(NSPoint(x: screen.maxX - size.width - 20,
-                               y: screen.maxY - max(size.height, minHeight) - 20))
+                               y: max(screen.minY, screen.maxY - max(size.height, minHeight) - 20 - below)))
     }
 }
 
@@ -244,10 +246,11 @@ final class PopupController {
     private lazy var panel: DoorbellPanel = {
         let p = DoorbellPanel()
         p.contentView = FirstClickHostingView(rootView: PopupView(model: model))
-        // Eerste keer rechtsboven; daarna positie/grootte onthouden zodra de
-        // gebruiker het venster verplaatst. (Nieuwe naam: de oude bewaarde
-        // grootte van 500 × 470 hoort bij het vorige ontwerp.)
-        if !p.setFrameUsingName("DoorbellPopupCompact") { p.placeTopRight() }
+        // Eerste keer rechtsboven, onder de plek van de beller-popup; daarna
+        // positie/grootte onthouden zodra de gebruiker het venster verplaatst.
+        // (Nieuwe naam: de oude bewaarde grootte van 500 × 470 hoort bij het
+        // vorige ontwerp.)
+        if !p.setFrameUsingName("DoorbellPopupCompact") { p.placeTopRight(below: CallerPopupController.reservedHeight) }
         p.setFrameAutosaveName("DoorbellPopupCompact")
         return p
     }()
