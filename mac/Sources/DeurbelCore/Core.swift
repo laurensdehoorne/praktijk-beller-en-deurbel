@@ -68,11 +68,24 @@ public struct PatientMatch: Equatable, Sendable {
     public var naam: String
     public var voornaam: String
     public var nextAppointment: String   // al opgemaakt door de server, of leeg
+    public var labelColor: String        // agendalabel van die afspraak: "#rrggbb", of leeg
+    public var label: String             // naam van dat label, of leeg
 
-    public init(naam: String, voornaam: String, nextAppointment: String) {
+    public init(naam: String, voornaam: String, nextAppointment: String,
+                labelColor: String = "", label: String = "") {
         self.naam = naam
         self.voornaam = voornaam
         self.nextAppointment = nextAppointment
+        self.labelColor = labelColor
+        self.label = label
+    }
+
+    /// RGB (0...1) van de labelkleur; nil zonder (geldig) label.
+    public var labelRGB: (r: Double, g: Double, b: Double)? {
+        guard !nextAppointment.isEmpty, labelColor.hasPrefix("#"), labelColor.count == 7,
+              let v = UInt32(labelColor.dropFirst(), radix: 16) else { return nil }
+        return (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255,
+                Double(v & 0xFF) / 255)
     }
 
     public var fullName: String {
@@ -122,7 +135,9 @@ public enum ServerEvent: Equatable, Sendable {
             let matches = raw.map {
                 PatientMatch(naam: $0["naam"] as? String ?? "",
                              voornaam: $0["voornaam"] as? String ?? "",
-                             nextAppointment: $0["next_appointment"] as? String ?? "")
+                             nextAppointment: $0["next_appointment"] as? String ?? "",
+                             labelColor: $0["label_color"] as? String ?? "",
+                             label: $0["label"] as? String ?? "")
             }
             return .phoneCaller(id: id, matches: matches, error: obj["error"] as? String)
         case "phone_ended":
@@ -193,6 +208,9 @@ public struct CallerCard: Equatable, Sendable {
         if !status.isEmpty { lines.append(status) }
         if patients.count == 1 {
             lines.append(patients[0].appointmentText)
+            if !patients[0].label.isEmpty, !patients[0].nextAppointment.isEmpty {
+                lines.append(patients[0].label)
+            }
         } else if patients.count > 1 {
             lines += patients.map { p in
                 p.nextAppointment.isEmpty ? p.fullName : "\(p.fullName) — \(p.nextAppointment)"

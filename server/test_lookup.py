@@ -220,3 +220,38 @@ def test_attach_next_appointment_uses_filters():
     assert "a.EventType = 0" in sql and "a.ParentID IS NULL" in sql
     assert "ISNULL(a.[Geannuleerd], 0) = 0" in sql
     assert "ISNULL(a.Deleted, 0) = 0" in sql
+
+
+# --- agendalabel (kleurcode) van de volgende afspraak --------------------------
+
+def test_color_hex_converts_delphi_bgr():
+    assert pl.color_hex(0x0000FF) == "#ff0000"      # Delphi: rood = $0000FF
+    assert pl.color_hex(0xFF0000) == "#0000ff"
+    assert pl.color_hex(4319595) == "#6be941"       # 'Nog bevestigen'
+    assert pl.color_hex(-16777211) == ""            # systeemkleur
+    assert pl.color_hex(None) == ""
+
+
+def test_label_names_take_lowest_language():
+    rows = [
+        {"color": 5, "taal": 2, "name": "A confirmer"},
+        {"color": 5, "taal": 1, "name": " Nog  bevestigen "},
+        {"color": 6, "taal": None, "name": None},
+    ]
+    assert pl.label_names_by_color(rows) == {5: "Nog bevestigen"}
+
+
+def test_attach_next_appointment_adds_label_color():
+    conn = _FakeConn(rows=[{"Start": "x", "Caption": "", "LabelColor": 4319595}])
+    patient = {"patient_id": 7}
+    pl._attach_next_appointment(conn, patient, None, ["LabelColor"])
+    assert "a.LabelColor" in conn.executed[0][0]
+    assert patient["next_label_color"] == "#6be941"
+
+
+def test_attach_next_appointment_without_label_column():
+    conn = _FakeConn(rows=[{"Start": "x", "Caption": ""}])
+    patient = {"patient_id": 7}
+    pl._attach_next_appointment(conn, patient, None, [])
+    assert "LabelColor" not in conn.executed[0][0]
+    assert "next_label_color" not in patient

@@ -150,3 +150,27 @@ import Testing
         #expect(line == #"add-generic-password -U -s "S" -a "a" -l "L" -T /usr/bin/security -w "p w""# + "\n")
     }
 }
+
+
+@Test func patientMatchLabelColor() {
+    let p = PatientMatch(naam: "P", voornaam: "J", nextAppointment: "wo 09:30",
+                         labelColor: "#6be941", label: "Nog bevestigen")
+    let c = p.labelRGB
+    #expect(c != nil)
+    #expect(abs((c?.r ?? 0) - 0x6b / 255.0) < 0.001)
+    #expect(PatientMatch(naam: "P", voornaam: "J", nextAppointment: "x").labelRGB == nil)
+    // geen afspraak -> geen label tonen
+    #expect(PatientMatch(naam: "P", voornaam: "J", nextAppointment: "",
+                         labelColor: "#6be941", label: "x").labelRGB == nil)
+    #expect(PatientMatch(naam: "P", voornaam: "J", nextAppointment: "x",
+                         labelColor: "rood").labelRGB == nil)
+}
+
+@Test func phoneCallerParsesLabel() {
+    let json = ##"{"type":"phone_caller","id":3,"matches":[{"naam":"P","voornaam":"J","next_appointment":"wo 09:30","label_color":"#6be941","label":"Nog bevestigen"}],"error":null}"##
+    guard case let .phoneCaller(_, matches, _) = ServerEvent.parse(json) else {
+        Issue.record("geen phoneCaller"); return
+    }
+    #expect(matches[0].label == "Nog bevestigen")
+    #expect(matches[0].labelColor == "#6be941")
+}

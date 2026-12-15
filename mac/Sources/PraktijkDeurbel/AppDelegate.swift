@@ -198,7 +198,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             self?.callerNotifier.showLookup(id: -1, matches: [
                 PatientMatch(naam: "Voorbeeld", voornaam: "Jan",
-                             nextAppointment: "wo 09/12 09:30 — Controle"),
+                             nextAppointment: "wo 09/12 09:30 — Controle",
+                             labelColor: "#6be941", label: "Nog bevestigen"),
             ], error: nil)
         }
     }

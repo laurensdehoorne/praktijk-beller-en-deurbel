@@ -85,7 +85,24 @@ struct CallerView: View {
             if card.patients.count == 1, let p = card.patients.first {
                 Text(p.appointmentText)
                     .font(.system(size: 12))
+                    .fixedSize(horizontal: false, vertical: true)   // lange tekst breekt af
                     .padding(.top, 3)
+                if let c = p.labelRGB {
+                    // Agendalabel van de afspraak: kleurcode uit DentAdmin + naam.
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Circle()
+                            .fill(Color(red: c.r, green: c.g, blue: c.b))
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
+                            .frame(width: 9, height: 9)
+                        if !p.label.isEmpty {
+                            Text(p.label)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.top, 2)
+                }
             } else if card.patients.count > 1 {
                 patientList.padding(.top, 5)
             }

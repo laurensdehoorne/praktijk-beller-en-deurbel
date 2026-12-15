@@ -186,13 +186,68 @@ def agenda_filter_sql(agenda_cols: list[str]) -> str:
     return sql
 
 
+def color_hex(color) -> str:
+    """
+    DentAdmin bewaart een labelkleur als Delphi-TColor: een int in BGR-volgorde.
+    Geeft '#rrggbb', of '' voor een systeemkleur (negatief of >= 2^24) of rommel.
+    """
+    try:
+        c = int(color)
+    except (TypeError, ValueError):
+        return ""
+    if not 0 <= c < 0x1000000:
+        return ""
+    return f"#{c & 0xFF:02x}{(c >> 8) & 0xFF:02x}{(c >> 16) & 0xFF:02x}"
+
+
+def label_names_by_color(rows: list[dict]) -> dict[int, str]:
+    """
+    Labelkleur -> labelnaam uit VW_AgendaLabelColor + VW_AgendaLabelColorText.
+    Een afspraak bewaart enkel de kleur, dus die is de sleutel. Per label is er een
+    tekst per taal; de laagste TaalId wint, zodat alle namen in één taal staan.
+    """
+    langs = sorted({r["taal"] for r in rows if r.get("name") and r.get("taal") is not None})
+    lang = langs[0] if langs else None
+    out: dict[int, str] = {}
+    for r in rows:
+        name = " ".join(str(r.get("name") or "").split())
+        if not name or r.get("color") is None:
+            continue
+        key = int(r["color"])
+        if key not in out or r.get("taal") == lang:
+            out[key] = name
+    return out
+
+
+def _label_names(conn) -> dict[int, str]:
+    """Labelnamen per kleur; leeg als de views ontbreken of de login er niet bij mag."""
+    lc = {c.lower(): c for c in _view_columns(conn, "VW_AgendaLabelColor")}
+    lt = {c.lower(): c for c in _view_columns(conn, "VW_AgendaLabelColorText")}
+    if not ({"agendalabelcolorid", "color"} <= lc.keys()
+            and {"agendalabelcolorid", "label"} <= lt.keys()):
+        return {}
+    taal = f"t.[{lt['taalid']}]" if "taalid" in lt else "0"
+    not_deleted = f"ISNULL(c.[{lc['deleted']}], 0) = 0" if "deleted" in lc else "1 = 1"
+    t_not_deleted = f" AND ISNULL(t.[{lt['deleted']}], 0) = 0" if "deleted" in lt else ""
+    with conn.cursor(as_dict=True) as cur:
+        cur.execute(
+            f"SELECT c.[{lc['color']}] AS color, {taal} AS taal, "
+            f"CAST(t.[{lt['label']}] AS nvarchar(200)) AS name "
+            f"FROM VW_AgendaLabelColor c LEFT JOIN VW_AgendaLabelColorText t "
+            f"ON t.[{lt['agendalabelcolorid']}] = c.[{lc['agendalabelcolorid']}]"
+            f"{t_not_deleted} WHERE {not_deleted}")
+        return label_names_by_color(cur.fetchall())
+
+
 def _attach_next_appointment(conn, patient: dict, tz, agenda_cols=()) -> None:
     """Zet de eerstvolgende toekomstige afspraak op het patiënt-dict (best-effort)."""
     now = dt.datetime.now(tz) if tz else dt.datetime.now()
+    has_label = any(c.lower() == "labelcolor" for c in agenda_cols)
+    label_sel = ", a.LabelColor" if has_label else ""
     try:
         with conn.cursor(as_dict=True) as cur:
             cur.execute(
-                "SELECT TOP 1 a.Start, a.Caption FROM vw_Agenda a "
+                f"SELECT TOP 1 a.Start, a.Caption{label_sel} FROM vw_Agenda a "
                 "WHERE a.PatientID = %s AND ISNULL(a.Deleted, 0) = 0"
                 f"{agenda_filter_sql(list(agenda_cols))} "
                 "AND a.Start >= %s ORDER BY a.Start",
@@ -201,6 +256,14 @@ def _attach_next_appointment(conn, patient: dict, tz, agenda_cols=()) -> None:
         if row:
             patient["next_start"] = row["Start"]
             patient["next_caption"] = (row.get("Caption") or "").strip()
+            hexcol = color_hex(row.get("LabelColor"))
+            if hexcol:
+                patient["next_label_color"] = hexcol
+                try:
+                    patient["next_label"] = _label_names(conn).get(int(row["LabelColor"]), "")
+                except Exception as e:
+                    # de kleur tonen kan ook zonder naam
+                    log.warning(f"labelnamen ophalen mislukt: {e}")
     except Exception as e:
         # afspraak-info is optioneel; de naam tonen is het belangrijkst. Wel
         # loggen, anders valt een kapotte query nooit op.
@@ -212,7 +275,8 @@ def lookup(sql_cfg: dict, number: str, *, phone_column: str = "", tz=None) -> li
     """
     Zoekt patiënt(en) bij een inkomend nummer. Geeft een lijst dicts terug
     (meestal 0 of 1; meer bij een gedeeld gezinsnummer):
-        {patient_id, naam, voornaam, next_start, next_caption}
+        {patient_id, naam, voornaam, next_start, next_caption,
+         next_label_color ('#rrggbb'), next_label (naam)}  # laatste twee enkel met label
     Read-only. pymssql wordt hier lazy geïmporteerd.
 
     SQL zoekt ruim (het NSN komt ergens in het gestripte veld voor), daarna

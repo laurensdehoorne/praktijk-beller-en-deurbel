@@ -602,6 +602,9 @@ class DoorbellService:
                 "voornaam": m.get("voornaam", ""),
                 "next_appointment": format_appointment(
                     m.get("next_start"), m.get("next_caption", ""), now),
+                # agendalabel van die afspraak: kleur '#rrggbb' + naam, of leeg
+                "label_color": m.get("next_label_color", ""),
+                "label": m.get("next_label", ""),
             } for m in matches]
         except asyncio.TimeoutError:
             msg["error"] = "DentAdmin antwoordt niet"

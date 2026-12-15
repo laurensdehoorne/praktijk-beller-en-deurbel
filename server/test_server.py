@@ -270,7 +270,8 @@ async def test_phone_ring_with_lookup(aiohttp_client, aiohttp_server):
     def lookup(number):
         seen.append(number)
         return [{"patient_id": 7, "naam": "Peeters", "voornaam": "Jan",
-                 "next_start": datetime(2030, 3, 4, 9, 30), "next_caption": "Controle"}]
+                 "next_start": datetime(2030, 3, 4, 9, 30), "next_caption": "Controle",
+                 "next_label_color": "#6be941", "next_label": "Nog bevestigen"}]
 
     client, service, sip = await _phone_setup(
         aiohttp_client, aiohttp_server, lookup=lookup,
@@ -283,6 +284,8 @@ async def test_phone_ring_with_lookup(aiohttp_client, aiohttp_server):
     assert caller["id"] == ring["id"] and caller["error"] is None
     assert caller["matches"][0]["naam"] == "Peeters"
     assert caller["matches"][0]["next_appointment"] == "ma 04/03/2030 09:30 — Controle"
+    assert caller["matches"][0]["label_color"] == "#6be941"
+    assert caller["matches"][0]["label"] == "Nog bevestigen"
     assert seen == ["+32478123456"]
     await ws.close()
 
