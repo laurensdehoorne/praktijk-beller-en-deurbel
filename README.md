@@ -48,7 +48,9 @@ Home Assistant is niet nodig: alles blijft werken als HA plat ligt.
 - De **URL waarmee het deurrelais opengaat** — dezelfde als
   `rest_command.open_praktijkdeur` in Home Assistant.
 - Optioneel een **enkel-lezen SQL-login** op DentAdmin (leest `vw_patient` en
-  `vw_Agenda`, schrijft nooit).
+  `vw_Agenda`, schrijft nooit). Voor de naam van het agendalabel heeft de login
+  ook `SELECT` nodig op `VW_AgendaLabelColor` en `VW_AgendaLabelColorText`;
+  zonder die rechten toont de popup enkel het gekleurde bolletje.
 
 ### Installeren
 
@@ -286,6 +288,10 @@ server-image met dezelfde versie op GHCR.
   firewall, poort 1433)? Test met `?type=phone&number=…` hierboven.
 - **"Onbekende beller" terwijl de patiënt bestaat** — staat het nummer in een
   andere kolom? Zet `DENTADMIN_PHONE_COLUMN`.
+- **Wel een gekleurd bolletje, geen labelnaam** — de SQL-login mag de
+  labelviews niet lezen (zie Vereisten); de serverlog meldt dat ook. De server
+  onthoudt de labelnamen een uur: een hernoemd label verschijnt dus later, of
+  meteen na een herstart van de container.
 - **Deur gaat niet open** — de popup toont de reden. Controleer `DOOR_OPEN_URL`
   met `curl` vanaf de server.
 - **Geen camerabeeld** — test de snapshot-URL:

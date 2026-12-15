@@ -213,7 +213,9 @@ public struct CallerCard: Equatable, Sendable {
             }
         } else if patients.count > 1 {
             lines += patients.map { p in
-                p.nextAppointment.isEmpty ? p.fullName : "\(p.fullName) — \(p.nextAppointment)"
+                guard !p.nextAppointment.isEmpty else { return p.fullName }
+                let line = "\(p.fullName) — \(p.nextAppointment)"
+                return p.label.isEmpty ? line : "\(line) (\(p.label))"
             }
         }
         return lines.joined(separator: "\n")

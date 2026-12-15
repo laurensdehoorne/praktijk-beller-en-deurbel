@@ -5,9 +5,17 @@ from __future__ import annotations
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import patient_lookup as pl  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _fresh_label_cache(monkeypatch):
+    """Elke test begint met een lege labelcache."""
+    monkeypatch.setattr(pl, "_label_cache", pl._LabelCache())
 
 
 def test_normalize_strips_country_code_and_separators():
@@ -234,11 +242,67 @@ def test_color_hex_converts_delphi_bgr():
 
 def test_label_names_take_lowest_language():
     rows = [
-        {"color": 5, "taal": 2, "name": "A confirmer"},
-        {"color": 5, "taal": 1, "name": " Nog  bevestigen "},
-        {"color": 6, "taal": None, "name": None},
+        {"label_id": 1, "color": 5, "taal": 2, "name": "A confirmer"},
+        {"label_id": 1, "color": 5, "taal": 1, "name": " Nog  bevestigen "},
+        {"label_id": 2, "color": 6, "taal": None, "name": None},
     ]
     assert pl.label_names_by_color(rows) == {5: "Nog bevestigen"}
+
+
+def test_label_names_shared_color_shows_all():
+    rows = [
+        {"label_id": 9, "color": 5, "taal": 1, "name": "Afname"},
+        {"label_id": 4, "color": 5, "taal": 1, "name": "Plaatsing"},
+        {"label_id": 4, "color": 5, "taal": 2, "name": "Placement"},
+    ]
+    assert pl.label_names_by_color(rows) == {5: "Plaatsing / Afname"}
+
+
+def _count_label_queries(monkeypatch, results):
+    """Vervangt _label_names; geeft telkens het volgende resultaat (of fout)."""
+    calls, clock = [], [1000.0]
+
+    def fake(conn):
+        calls.append(clock[0])
+        result = results[min(len(calls), len(results)) - 1]
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    monkeypatch.setattr(pl, "_label_names", fake)
+    monkeypatch.setattr(pl.time, "monotonic", lambda: clock[0])
+    return calls, clock
+
+
+def test_label_cache_queries_once_until_expired(monkeypatch):
+    calls, clock = _count_label_queries(monkeypatch, [{4319595: "Nog bevestigen"},
+                                                      {4319595: "Te bevestigen"}])
+    conn = _FakeConn(rows=[{"Start": "x", "Caption": "", "LabelColor": 4319595}])
+    for pid in (1, 2, 3):
+        patient = {"patient_id": pid}
+        pl._attach_next_appointment(conn, patient, None, ["LabelColor"])
+        assert patient["next_label"] == "Nog bevestigen"
+    assert len(calls) == 1
+    clock[0] += pl.LABEL_CACHE_SECONDS
+    assert pl._label_cache.get(conn) == {4319595: "Te bevestigen"}
+    assert len(calls) == 2
+
+
+def test_label_cache_keeps_old_names_on_error(monkeypatch, caplog):
+    calls, clock = _count_label_queries(monkeypatch, [{5: "A"}, RuntimeError("boom"), {5: "B"}])
+    assert pl._label_cache.get(None) == {5: "A"}
+    clock[0] += pl.LABEL_CACHE_SECONDS
+    assert pl._label_cache.get(None) == {5: "A"}
+    assert "labelnamen ophalen mislukt" in caplog.text
+    clock[0] += pl.LABEL_RETRY_SECONDS      # na een fout sneller opnieuw
+    assert pl._label_cache.get(None) == {5: "B"}
+
+
+def test_label_cache_warns_without_rights(monkeypatch, caplog):
+    calls, _ = _count_label_queries(monkeypatch, [{}])
+    assert pl._label_cache.get(None) == {} and pl._label_cache.get(None) == {}
+    assert len(calls) == 1                  # niet bij elk gesprek opnieuw
+    assert "VW_AgendaLabelColor" in caplog.text
 
 
 def test_attach_next_appointment_adds_label_color():

@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import re
+import time
 
 log = logging.getLogger("deurbel.lookup")
 
@@ -205,18 +206,24 @@ def label_names_by_color(rows: list[dict]) -> dict[int, str]:
     Labelkleur -> labelnaam uit VW_AgendaLabelColor + VW_AgendaLabelColorText.
     Een afspraak bewaart enkel de kleur, dus die is de sleutel. Per label is er een
     tekst per taal; de laagste TaalId wint, zodat alle namen in één taal staan.
+    Delen meerdere labels een kleur, dan is niet te weten welk label bedoeld is:
+    toon ze allemaal ('Plaatsing / Afname') in plaats van er één te gokken.
     """
     langs = sorted({r["taal"] for r in rows if r.get("name") and r.get("taal") is not None})
     lang = langs[0] if langs else None
-    out: dict[int, str] = {}
+    by_id: dict[int, tuple[int, str]] = {}
     for r in rows:
         name = " ".join(str(r.get("name") or "").split())
         if not name or r.get("color") is None:
             continue
-        key = int(r["color"])
-        if key not in out or r.get("taal") == lang:
-            out[key] = name
-    return out
+        if r["label_id"] not in by_id or r.get("taal") == lang:
+            by_id[r["label_id"]] = (int(r["color"]), name)
+    out: dict[int, list[str]] = {}
+    for _, (color, name) in sorted(by_id.items()):
+        names = out.setdefault(color, [])
+        if name not in names:
+            names.append(name)
+    return {color: " / ".join(names) for color, names in out.items()}
 
 
 def _label_names(conn) -> dict[int, str]:
@@ -231,12 +238,52 @@ def _label_names(conn) -> dict[int, str]:
     t_not_deleted = f" AND ISNULL(t.[{lt['deleted']}], 0) = 0" if "deleted" in lt else ""
     with conn.cursor(as_dict=True) as cur:
         cur.execute(
-            f"SELECT c.[{lc['color']}] AS color, {taal} AS taal, "
+            f"SELECT c.[{lc['agendalabelcolorid']}] AS label_id, "
+            f"c.[{lc['color']}] AS color, {taal} AS taal, "
             f"CAST(t.[{lt['label']}] AS nvarchar(200)) AS name "
             f"FROM VW_AgendaLabelColor c LEFT JOIN VW_AgendaLabelColorText t "
             f"ON t.[{lt['agendalabelcolorid']}] = c.[{lc['agendalabelcolorid']}]"
             f"{t_not_deleted} WHERE {not_deleted}")
         return label_names_by_color(cur.fetchall())
+
+
+# Labels wijzigen zelden; zonder cache kost elke afspraak met een label drie
+# extra queries. Een mislukte of lege opzoeking proberen we sneller opnieuw.
+LABEL_CACHE_SECONDS = 3600
+LABEL_RETRY_SECONDS = 300
+
+
+class _LabelCache:
+    """
+    Labelnamen in het geheugen. Opzoekingen lopen in meerdere threads; de
+    inhoud wordt in één toewijzing vervangen, dus hoogstens vragen twee
+    gelijktijdige gesprekken de namen allebei op.
+    """
+
+    def __init__(self):
+        self._state: tuple[float, dict[int, str]] = (float("-inf"), {})   # (geldig tot, namen)
+
+    def get(self, conn) -> dict[int, str]:
+        valid_until, names = self._state
+        now = time.monotonic()
+        if now < valid_until:
+            return names
+        try:
+            fresh = _label_names(conn)
+            if not fresh:
+                log.warning("geen agendalabels gevonden; heeft de SQL-login SELECT op "
+                            "VW_AgendaLabelColor en VW_AgendaLabelColorText?")
+        except Exception as e:
+            # de kleur tonen kan ook zonder naam
+            log.warning(f"labelnamen ophalen mislukt: {e}")
+            fresh = {}
+        ttl = LABEL_CACHE_SECONDS if fresh else LABEL_RETRY_SECONDS
+        names = fresh or names      # bij een fout: de vorige namen blijven gelden
+        self._state = (now + ttl, names)
+        return names
+
+
+_label_cache = _LabelCache()
 
 
 def _attach_next_appointment(conn, patient: dict, tz, agenda_cols=()) -> None:
@@ -259,11 +306,7 @@ def _attach_next_appointment(conn, patient: dict, tz, agenda_cols=()) -> None:
             hexcol = color_hex(row.get("LabelColor"))
             if hexcol:
                 patient["next_label_color"] = hexcol
-                try:
-                    patient["next_label"] = _label_names(conn).get(int(row["LabelColor"]), "")
-                except Exception as e:
-                    # de kleur tonen kan ook zonder naam
-                    log.warning(f"labelnamen ophalen mislukt: {e}")
+                patient["next_label"] = _label_cache.get(conn).get(int(row["LabelColor"]), "")
     except Exception as e:
         # afspraak-info is optioneel; de naam tonen is het belangrijkst. Wel
         # loggen, anders valt een kapotte query nooit op.

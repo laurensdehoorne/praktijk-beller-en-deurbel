@@ -174,3 +174,17 @@ import Testing
     #expect(matches[0].label == "Nog bevestigen")
     #expect(matches[0].labelColor == "#6be941")
 }
+
+@Test func notificationShowsLabelPerPatient() {
+    let card = CallerCard(title: "2 patiënten", number: "0478", status: "", patients: [
+        PatientMatch(naam: "P", voornaam: "J", nextAppointment: "wo 09:30",
+                     labelColor: "#6be941", label: "Nog bevestigen"),
+        PatientMatch(naam: "P", voornaam: "A", nextAppointment: "do 10:00"),
+        PatientMatch(naam: "P", voornaam: "B", nextAppointment: "", label: "x"),
+    ])
+    let lines = card.notificationBody.split(separator: "\n")
+    #expect(lines.count == 3)
+    #expect(lines[0].hasSuffix("wo 09:30 (Nog bevestigen)"))
+    #expect(lines[1].hasSuffix("do 10:00"))
+    #expect(!lines[2].contains("x"))
+}

@@ -87,22 +87,8 @@ struct CallerView: View {
                     .font(.system(size: 12))
                     .fixedSize(horizontal: false, vertical: true)   // lange tekst breekt af
                     .padding(.top, 3)
-                if let c = p.labelRGB {
-                    // Agendalabel van de afspraak: kleurcode uit DentAdmin + naam.
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Circle()
-                            .fill(Color(red: c.r, green: c.g, blue: c.b))
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
-                            .frame(width: 9, height: 9)
-                        if !p.label.isEmpty {
-                            Text(p.label)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                AgendaLabelView(patient: p)
                     .padding(.top, 2)
-                }
             } else if card.patients.count > 1 {
                 patientList.padding(.top, 5)
             }
@@ -123,19 +109,45 @@ struct CallerView: View {
             Divider()
             ForEach(Array(card.patients.enumerated()), id: \.offset) { i, p in
                 if i > 0 { Divider() }
-                HStack(spacing: 10) {
-                    Text(p.fullName)
-                        .font(.system(size: 12, weight: .semibold))
-                        .lineLimit(1)
-                        .textSelection(.enabled)
-                    Spacer(minLength: 4)
-                    Text(p.nextAppointment.isEmpty ? "geen afspraak" : p.nextAppointment)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 10) {
+                        Text(p.fullName)
+                            .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1)
+                            .textSelection(.enabled)
+                        Spacer(minLength: 4)
+                        Text(p.nextAppointment.isEmpty ? "geen afspraak" : p.nextAppointment)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    AgendaLabelView(patient: p)
                 }
                 .padding(.vertical, 5)
+            }
+        }
+    }
+}
+
+/// Agendalabel van de volgende afspraak: kleurcode uit DentAdmin + naam.
+/// Zonder label neemt dit geen plaats in.
+struct AgendaLabelView: View {
+    let patient: PatientMatch
+
+    var body: some View {
+        if let c = patient.labelRGB {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Circle()
+                    .fill(Color(red: c.r, green: c.g, blue: c.b))
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
+                    .frame(width: 9, height: 9)
+                if !patient.label.isEmpty {
+                    Text(patient.label)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
