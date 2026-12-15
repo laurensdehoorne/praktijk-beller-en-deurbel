@@ -18,11 +18,18 @@ final class CallerNotifier: NSObject {
     private var asked = false
     /// Melding als dat ingesteld is én macOS het toelaat; anders de popup.
     private var useNotification: Bool { config().callerAsNotification && authorized }
-    private var current: (id: Int, caller: String, name: String, key: String)?
+    /// Gesprekken die nog op hun opzoeking wachten, per id van de server: er
+    /// kunnen er meerdere tegelijk binnenkomen, elk met een eigen melding.
+    private struct Call {
+        let caller: String
+        let name: String
+        let key: String
+        /// Wacht kort op de opzoeking, zodat de eerste melding meteen de naam heeft.
+        var pending: Task<Void, Never>?
+    }
+    private var calls: [Int: Call] = [:]
     /// Zoveel beller-meldingen blijven in het Berichtencentrum (enkel van vandaag).
     private let keep = 5
-    /// Wacht kort op de opzoeking, zodat de eerste melding meteen de naam heeft.
-    private var pending: Task<Void, Never>?
     private let lookupWait: UInt64 = 2_500_000_000
 
     private var center: UNUserNotificationCenter { .current() }
@@ -46,25 +53,25 @@ final class CallerNotifier: NSObject {
 
     func showRing(id: Int, caller: String, name: String, lookup: Bool) {
         if config().callerAsNotification && !authorized { refreshAuthorization() }
+        calls.removeValue(forKey: id)?.pending?.cancel()   // zelfde id na een serverherstart
         guard useNotification else {
             fallback?.showRing(id: id, caller: caller, name: name, lookup: lookup)
             return
         }
         // Eigen sleutel per gesprek: de ids van de server beginnen na een herstart opnieuw.
         let key = "gesprek-\(UUID().uuidString)"
-        current = (id, caller, name, key)
         Sound.playDoorbell(name: config().callerSound, times: 1)
-        pending?.cancel()
         guard lookup else {
             post(CallerCard.make(caller: caller, name: name, lookingUp: false, matches: nil, error: nil), key: key)
             return
         }
         // Even wachten op de naam; duurt de opzoeking langer, toon dan het nummer.
-        pending = Task { [weak self, lookupWait] in
+        let pending = Task { [weak self, lookupWait] in
             try? await Task.sleep(nanoseconds: lookupWait)
-            guard let self = self, !Task.isCancelled, self.current?.id == id else { return }
+            guard let self = self, !Task.isCancelled else { return }
             self.post(CallerCard.make(caller: caller, name: name, lookingUp: true, matches: nil, error: nil), key: key)
         }
+        calls[id] = Call(caller: caller, name: name, key: key, pending: pending)
     }
 
     /// Wie meldingen eerst weigerde en ze later in Systeeminstellingen
@@ -80,19 +87,20 @@ final class CallerNotifier: NSObject {
     }
 
     func showLookup(id: Int, matches: [PatientMatch], error: String?) {
-        guard useNotification else {
+        // Het antwoord gaat naar waar het gesprek getoond werd, ook als de
+        // toestemming voor meldingen intussen veranderde. De popup negeert zelf
+        // een antwoord van een vorig gesprek.
+        guard let call = calls.removeValue(forKey: id) else {
             fallback?.showLookup(id: id, matches: matches, error: error)
             return
         }
-        guard let call = current, call.id == id else { return }   // verouderd antwoord
-        pending?.cancel()
-        pending = nil
+        call.pending?.cancel()
         post(CallerCard.make(caller: call.caller, name: call.name, lookingUp: false,
                              matches: error == nil ? matches : nil, error: error), key: call.key)
     }
 
     func ended(id: Int) {
-        if !useNotification { fallback?.ended(id: id) }
+        if calls[id] == nil { fallback?.ended(id: id) }
         // De melding blijft staan: de naam is net tijdens het gesprek handig.
     }
 

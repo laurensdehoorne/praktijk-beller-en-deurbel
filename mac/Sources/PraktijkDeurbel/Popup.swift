@@ -408,6 +408,8 @@ final class PopupController {
                 if model.door == .success { close() }
             } else {
                 // Niet stil sluiten: de deur is NIET open. Opnieuw proberen kan.
+                // Ook de aftelling stoppen, anders sluit die de popup alsnog.
+                stopCountdown()
                 model.door = .failed
                 model.subtitle = result.detail
             }

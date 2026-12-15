@@ -319,3 +319,36 @@ def test_attach_next_appointment_without_label_column():
     pl._attach_next_appointment(conn, patient, None, [])
     assert "LabelColor" not in conn.executed[0][0]
     assert "next_label_color" not in patient
+
+
+# --- een vast nummer mag geen gsm van iemand anders zijn -----------------------
+
+@pytest.mark.parametrize("caller, stored", [
+    ("+3291234567", "0491 23 45 67"),       # Gent 09 <-> gsm 0491
+    ("055421234", "0455/42.12.34"),         # 055 <-> gsm 0455
+    ("+3291234567", "04/91234567"),
+    ("+3291234567", "0477 11 22 33 / 0491 23 45 67"),
+])
+def test_landline_does_not_match_mobile(caller, stored):
+    assert not pl.field_matches(stored, pl.normalize_number(caller))
+
+
+@pytest.mark.parametrize("stored", [
+    "0478123456", "478123456", "+32 478 12 34 56", "0032478123456",
+    "+32 (0)478 12 34 56", "0478/12.34.56", "0478.12.34.56 (mama)",
+    "09 123 45 67 / 0478 12 34 56", "0478123456/091234567",
+    "09 123 45 67 0478 12 34 56", "0478 12 34 56 09 123 45 67",
+    "091234567 of +32478123456",
+])
+def test_number_notations_still_match(stored):
+    assert pl.field_matches(stored, "478123456")
+
+
+def test_space_before_zero_inside_number():
+    assert pl.field_matches("0478 05 12 34 mama (Jan), 0499 90", "478051234")
+
+
+def test_foreign_number_matches():
+    nsn = pl.normalize_number("+31612345678")
+    for stored in ("+31 6 12345678", "0031612345678", "0478123456 / +31612345678"):
+        assert pl.field_matches(stored, nsn)

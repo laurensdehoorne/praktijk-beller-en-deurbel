@@ -337,3 +337,23 @@ async def test_test_ring_phone(aiohttp_client, aiohttp_server):
     ring = await _next(ws, "phone_ring")
     assert ring["caller"] == "0478123456" and ring["name"] == "Testgesprek"
     await ws.close()
+
+
+def test_expired_sip_command_is_skipped():
+    """Een geannuleerde opdracht (timeout) mag de SIP-thread niet laten crashen."""
+    import concurrent.futures
+    import types
+
+    from deurbel_server import Config, PjsipBackend
+
+    answered = []
+    backend = PjsipBackend(Config())
+    backend.pj = types.SimpleNamespace(CallOpParam=types.SimpleNamespace)
+    backend._calls[1] = types.SimpleNamespace(answer=answered.append)
+    expired, fresh = concurrent.futures.Future(), concurrent.futures.Future()
+    expired.cancel()
+    backend._cmds.put(("answer", 1, expired))
+    backend._cmds.put(("answer", 1, fresh))
+    backend._drain_commands()
+    assert fresh.result(timeout=0) is True
+    assert len(answered) == 1

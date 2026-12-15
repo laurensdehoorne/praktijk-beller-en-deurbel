@@ -352,6 +352,11 @@ class PjsipBackend:
                 op, call_id, fut = self._cmds.get_nowait()
             except queue.Empty:
                 return
+            # Na 5 s geeft _submit het op en annuleert de future. Zo'n verlopen
+            # opdracht niet meer uitvoeren; set_result zou hier ook een fout
+            # geven die de SIP-thread (en dus de server) doet stoppen.
+            if not fut.set_running_or_notify_cancel():
+                continue
             call = self._calls.get(call_id)
             if call is None:
                 fut.set_result(False)

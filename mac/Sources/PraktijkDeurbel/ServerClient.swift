@@ -49,6 +49,7 @@ final class ServerClient {
         while !Task.isCancelled {
             let reason = await connectOnce(resetDelay: { delay = 2 })
             if Task.isCancelled { return }
+            lastStatus = nil   // anders zet een menu-update de stip weer op groen
             Log.info("[Server] \(reason) — opnieuw in \(delay)s")
             onStatus?(.offline, reason)
             try? await Task.sleep(nanoseconds: delay * 1_000_000_000)

@@ -100,6 +100,13 @@ def strip_expr(column: str) -> str:
 # De '/' staat er ook in, terwijl die ook BINNEN één nummer kan staan
 # ('0478/12.34.56'); daarom wordt naast elk deel ook het hele veld getest.
 _FIELD_SPLIT_RE = re.compile(r"[/,;|&]|\b(?:en|of|or|and)\b", re.IGNORECASE)
+# Soms staat er enkel een spatie vóór het volgende nummer. Die kan ook binnen
+# een nummer staan ('0478 05 12 34'), dus dit splitst enkel bijkomend.
+_SPACE_SPLIT_RE = re.compile(r"\s+(?=[0+])")
+
+# Wat er vóór het nationale nummer mag staan: niets, de 0, of een landcode
+# (ook '+32 (0)478…'); '00' voor een buitenlands nummer.
+_NUMBER_PREFIXES = {"", "0", "00", "32", "320", "0032", "00320"}
 
 # Hoeveel ruwe kandidaten SQL mag teruggeven vóór de exacte controle in Python.
 _SQL_CANDIDATES = 20
@@ -112,17 +119,29 @@ def field_matches(value, nsn: str) -> bool:
     mag meerdere nummers en tekst bevatten:
         '0478 12 34 56 / 09 123 45 67'   bevat 478123456 én 91234567
         '0478.12.34.56 (mama)'           bevat 478123456
-    Een nummer telt als match als zijn cijfers EINDIGEN op het NSN; zo tellen
-    landcode en leidende nul ('+32', '0032', '0') niet mee.
+    Een nummer telt enkel als match als het HELEMAAL klopt, op de landcode en
+    de leidende nul na. Alleen het einde vergelijken is niet genoeg: de vaste
+    lijn 09/123 45 67 is ook het einde van de gsm 0491 23 45 67.
     """
     if value is None or not nsn:
         return False
     text = str(value)
-    for part in [text, *_FIELD_SPLIT_RE.split(text)]:
-        digits = re.sub(r"\D", "", part)
-        if digits.endswith(nsn):
-            return True
+    if _is_number(text, nsn):
+        return True
+    parts = _FIELD_SPLIT_RE.split(text)
+    parts += [p for part in parts for p in _SPACE_SPLIT_RE.split(part)]
+    for part in parts:
+        # Een deel zonder 0 of + kan ook de staart van één nummer zijn
+        # ('04/91234567'): dan is het geen volledig nummer.
+        if part.strip().startswith("+") or not re.sub(r"\D", "", part).startswith(nsn):
+            if _is_number(part, nsn):
+                return True
     return False
+
+
+def _is_number(text: str, nsn: str) -> bool:
+    digits = re.sub(r"\D", "", text)
+    return digits.endswith(nsn) and digits[:-len(nsn)] in _NUMBER_PREFIXES
 
 
 def _resolve_columns(conn, phone_column: str) -> list[str]:

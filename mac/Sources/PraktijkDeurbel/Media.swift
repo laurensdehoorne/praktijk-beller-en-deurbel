@@ -1,6 +1,11 @@
 import AppKit
 import DeurbelCore
 
+private struct CameraError: LocalizedError {
+    let status: Int
+    var errorDescription: String? { "camera gaf geen beeld (HTTP \(status))" }
+}
+
 /// Haalt herhaaldelijk de JPEG-snapshot van de deurbelcamera op (~2-3 fps).
 @MainActor
 final class SnapshotPoller {
@@ -19,9 +24,13 @@ final class SnapshotPoller {
             while !Task.isCancelled {
                 guard let url = URLTools.cacheBusted(base) else { return }
                 do {
-                    let (data, _) = try await session.data(from: url)
+                    let (data, response) = try await session.data(from: url)
                     if Task.isCancelled { return }
-                    if let image = NSImage(data: data) { onFrame(image) }
+                    guard let image = NSImage(data: data) else {
+                        // Bv. een foutpagina: loggen en rustig opnieuw proberen.
+                        throw CameraError(status: (response as? HTTPURLResponse)?.statusCode ?? 0)
+                    }
+                    onFrame(image)
                     try? await Task.sleep(nanoseconds: 50_000_000)
                 } catch {
                     if Task.isCancelled { return }
